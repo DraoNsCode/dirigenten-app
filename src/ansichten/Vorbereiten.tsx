@@ -84,7 +84,7 @@ export default function Vorbereiten() {
                         <span className="title">{t.name}</span>
                         <span className="meta ein-ziel">{t.kern}</span>
                       </span>
-                      <Rechts size={16} />
+                      <Rechts size={18} />
                     </button>
                   </li>
                 ))}
@@ -128,7 +128,7 @@ function FamilienZeile({ f, aktiv }: { f: Familie; aktiv: boolean }) {
           <span className="title">{f.name}</span>
           <span className="meta ein-ziel">{familienZusatz(f)}</span>
         </span>
-        <Rechts size={16} />
+        <Rechts size={18} />
       </button>
     </li>
   )

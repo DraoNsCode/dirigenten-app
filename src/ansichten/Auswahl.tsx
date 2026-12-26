@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Seite } from '../bausteine'
 import { useNav } from '../navigation'
-import { Kreuz, PfeilHoch, PfeilRunter } from '../symbole'
+import { Kreuz, Minus, PfeilHoch, PfeilRunter, Plus } from '../symbole'
 import { MAX_SCHRITT, MIN_SCHRITT, schritteText, tonartName } from '../uebungen/abc'
 import { schluesselVon, useAuswahl } from '../uebungen/auswahl'
 import { punktInhalt, tonartBlock } from '../uebungen/punkt'
@@ -56,7 +56,7 @@ export default function Auswahl() {
                           disabled={p.schritte <= MIN_SCHRITT}
                           onClick={() => auswahl.setzeSchritte(k, p.schritte - 1)}
                         >
-                          −
+                          <Minus size={18} />
                         </button>
                         <span className="tonart">
                           <strong>{tonartName(block.abc, p.schritte)}</strong>
@@ -69,7 +69,7 @@ export default function Auswahl() {
                           disabled={p.schritte >= MAX_SCHRITT}
                           onClick={() => auswahl.setzeSchritte(k, p.schritte + 1)}
                         >
-                          +
+                          <Plus size={18} />
                         </button>
                       </div>
                     )}

@@ -148,7 +148,7 @@ export function AuswahlKnopf({ punkt, text = 'Zur Auswahl' }: { punkt: Pick<Ausw
         zeige(jetzt ? `Zur Auswahl hinzugefügt (${auswahl.punkte.length + 1})` : 'Aus der Auswahl genommen')
       }}
     >
-      {drin ? <Haken size={16} /> : <Plus size={16} />}
+      {drin ? <Haken size={18} /> : <Plus size={18} />}
       {drin ? 'In der Auswahl' : text}
     </button>
   )

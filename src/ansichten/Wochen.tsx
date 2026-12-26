@@ -88,13 +88,11 @@ function WochenZeile({ montag, markiert, onOeffnen }: { montag: Date; markiert: 
       <button className="listbtn" type="button" aria-current={abstand === markiert ? 'true' : undefined} onClick={() => onOeffnen(montag)}>
         <span className="num kw">KW {kalenderwoche(montag)}</span>
         <span className="main">
-          <span className="title">
-            {wochenSpanne(montag)}
-            {abstand === 0 && <span className="diese-woche"> · diese Woche</span>}
-          </span>
-          {(tage.length > 0 || stand) && (
+          <span className="title">{wochenSpanne(montag)}</span>
+          {(abstand === 0 || tage.length > 0 || stand) && (
             <span className="meta">
-              {tage.length > 0 && <span className="besondere-tage">{tage.join(', ')}</span>}
+              {abstand === 0 && <span className="diese-woche">diese Woche</span>}
+              {tage.length > 0 && <span className="besondere-tage">{tage.join(', ').replace(/(\d\.) /g, '$1\u00a0')}</span>}
               {stand && (
                 <span className="wochen-stand">
                   <Haken size={14} />

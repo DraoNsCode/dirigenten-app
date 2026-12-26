@@ -79,7 +79,7 @@ export default function LiedSeite({ id }: { id: number }) {
                 Noten
               </button>
             )}
-            <button className="ghost" type="button" style={{ minHeight: 48 }} aria-expanded={eintragen} onClick={() => setEintragen(!eintragen)}>
+            <button className="ghost" type="button" aria-expanded={eintragen} onClick={() => setEintragen(!eintragen)}>
               {eintragen ? <Haken size={18} /> : <Plus size={18} />}
               {eintragen ? 'Fertig' : 'Eintragen'}
             </button>
@@ -248,7 +248,7 @@ function Gesungen({ liedId }: { liedId: number }) {
           <div key={q.von} className={'quartal' + (je[i] ? '' : ' leer') + (q === laufend ? ' laeuft' : '')}>
             <div className="quartal-flaeche">
               <b>{je[i]}</b>
-              <i style={{ height: je[i] ? 6 + (je[i] / hoechstens) * 38 : 2 }} />
+              <i style={{ height: je[i] ? 6 + (je[i] / hoechstens) * 42 : 3 }} />
             </div>
             <span>{q.name}</span>
           </div>
