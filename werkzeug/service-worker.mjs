@@ -9,7 +9,7 @@ const WURZEL = join(import.meta.dirname, '..')
 const PDFJS = join(WURZEL, 'node_modules', 'pdfjs-dist')
 
 /** Nicht vorab laden: ältere Schriftformate, nicht gebrauchte Zeichensätze und Teile von jsPDF, die die App nicht benutzt */
-const UNNOETIG = /\.woff$|vietnamese|html2canvas|purify/
+const UNNOETIG = /\.woff$|vietnamese|latin-ext|html2canvas|purify/
 
 /** Nur diese Zusatzdateien von pdf.js: JBIG2 und JPEG 2000 stecken in Scans, die Schriften in PDFs ohne eingebettete Schrift */
 const PDF_DATEIEN = /^(jbig2|openjpeg|qcms).*\.wasm$|\.(pfb|ttf)$|^LICENSE/

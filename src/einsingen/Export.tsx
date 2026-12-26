@@ -54,8 +54,7 @@ export default function Export({ kennung, erzeuge }: { kennung: string; erzeuge:
   }
 
   return (
-    <section className="card export">
-      <h2>Probenfolien</h2>
+    <section className="card export" aria-label="Probenfolien">
       {stand.art === 'bereit' && (
         <button className="primary" type="button" onClick={erzeugen}>
           <Uebernehmen />

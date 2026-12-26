@@ -1,12 +1,12 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
-import { Fehlerkarte, Gesungen, HinweisMarke, Kopf } from '../bausteine'
+import { Fehlerkarte, HinweisMarke, Seite, Suchfeld, Teil, Zaehlung, Zuletzt } from '../bausteine'
 import { kennung, nachKennung, nachPause, STATUS_RANG, STATUS_TEXT, sucheLieder, useDaten, type Lied } from '../daten'
 import { LIEDER_ANFANG, useNav, type LiederEinstellung } from '../navigation'
-import { Lupe, Rechts, Runter } from '../symbole'
-import Filterwahl from './Filterwahl'
+import { zeitraum } from '../statistik'
+import { Runter } from '../symbole'
+import Filterwahl, { Woerter } from './Filterwahl'
 
-// Reiter „Lieder“: Suche, drei Auswahlmenüs (Herkunft, Status, Thema), Sortierung.
-// Festgelegt von Daniel am 7.11.2026, siehe Phasenplan.
+// Reiter „Lieder“: Suche, Herkunft mit einem Tipp, Status und Thema als Auswahl, Sortierung.
 
 const HERKUNFT: [LiederEinstellung['herkunft'], string][] = [
   ['alle', 'Alle'],
@@ -20,9 +20,16 @@ const STATUS: [LiederEinstellung['status'], string][] = [
   ['in_arbeit', 'In Arbeit'],
   ['unbekannt', 'Unbekannt'],
 ]
+/** Auf dem Knopf steht die kurze Fassung, damit die Filter in eine Zeile passen */
+const SORTIERUNG_KURZ: Record<LiederEinstellung['sortierung'], string> = {
+  haeufigkeit: 'Häufigkeit',
+  laengst: 'Lange Pause',
+  nummer: 'Nummer',
+  titel: 'Titel',
+}
 const SORTIERUNG: [LiederEinstellung['sortierung'], string][] = [
-  ['haeufigkeit', 'Häufigkeit (12 Monate)'],
-  ['laengst', 'am längsten nicht gesungen'],
+  ['haeufigkeit', 'Am häufigsten gesungen'],
+  ['laengst', 'Am längsten nicht gesungen'],
   ['nummer', 'Nummer'],
   ['titel', 'Titel'],
 ]
@@ -90,123 +97,117 @@ export default function Lieder() {
       : `${gesamt} Lieder`
 
   return (
-    <div ref={wurzel} className="stapel">
-      <Kopf eyebrow="Repertoire" titel="Lieder" />
-      <div className="search">
-        <Lupe />
-        <input
-          type="search"
-          autoComplete="off"
-          autoCorrect="off"
-          enterKeyHint="search"
-          aria-label="Lieder durchsuchen"
-          placeholder="Nummer oder Titel, z. B. D 74"
-          value={e.suche}
-          onChange={(ev) => setze({ suche: ev.target.value })}
-        />
-      </div>
-
-      <div className="filterreihe" role="group" aria-label="Filter">
-        <Filterwahl
-          name="Herkunft"
-          wert={e.herkunft}
-          optionen={HERKUNFT}
-          onWahl={(w) => setze({ herkunft: w as LiederEinstellung['herkunft'] })}
-        />
-        <Filterwahl
-          name="Status"
-          wert={e.status}
-          optionen={STATUS}
-          onWahl={(w) => setze({ status: w as LiederEinstellung['status'] })}
-        />
-        <Filterwahl
-          name="Thema"
-          wert={e.thema === 'alle' ? 'alle' : String(e.thema)}
-          optionen={[['alle', 'Alle'], ...daten.themen.map((t): [string, string] => [String(t.id), t.name])]}
-          onWahl={(w) => setze({ thema: w === 'alle' ? 'alle' : Number(w) })}
-        />
-      </div>
-
-      <div className="sortrow">
-        <label className="sortsel">
-          {suche ? 'Beste Treffer zuerst' : `Sortiert nach: ${SORTIERUNG.find(([k]) => k === e.sortierung)?.[1]}`}
-          {!suche && <Runter />}
-          {!suche && (
-            <select
-              aria-label="Sortierung"
-              value={e.sortierung}
-              onChange={(ev) => setze({ sortierung: ev.target.value as LiederEinstellung['sortierung'] })}
-            >
-              {SORTIERUNG.map(([k, t]) => (
-                <option key={k} value={k}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          )}
-        </label>
-        <span className="zaehler">{daten.stand.art === 'bereit' ? zaehler : ''}</span>
-      </div>
-      {!istAnfang && (
-        <button className="textbtn light zuruecksetzen" type="button" onClick={() => nav.setLieder(LIEDER_ANFANG)}>
-          Auf Anfang zurücksetzen
-        </button>
-      )}
-
-      {daten.stand.art === 'laedt' && <p className="note">Lädt …</p>}
-      {daten.stand.art === 'fehler' && <Fehlerkarte text={daten.stand.text} nochmal={daten.neuLaden} />}
-      {daten.stand.art === 'bereit' && (
-        <>
-          <ul className="list" aria-label="Liedliste">
-            {liste.map((l) => (
-              <LiedZeile key={l.id} lied={l} onOeffne={oeffne} gewaehlt={l.id === gewaehlt} />
-            ))}
-            {liste.length === 0 && (
-              <li>
-                <p className="empty liste-leer">
-                  {suche
-                    ? weitere.length
-                      ? 'Keine Treffer mit diesen Filtern.'
-                      : 'Keine Treffer.'
-                    : 'Keine Lieder für diese Auswahl.'}
-                </p>
-              </li>
+    <div ref={wurzel} className="wischflaeche">
+      <Seite
+        titel="Lieder"
+        bild="liederbuch"
+        buehne={
+          <Suchfeld
+            name="Lieder durchsuchen"
+            platzhalter="Nummer oder Titel"
+            wert={e.suche}
+            onWert={(suche) => setze({ suche })}
+          />
+        }
+      >
+        <div className="filter">
+          <Woerter name="Herkunft" wert={e.herkunft} optionen={HERKUNFT} onWahl={(w) => setze({ herkunft: w as LiederEinstellung['herkunft'] })} />
+          <div className="woerter">
+            <Filterwahl name="Status" wert={e.status} optionen={STATUS} onWahl={(w) => setze({ status: w as LiederEinstellung['status'] })} />
+            <Filterwahl
+              name="Thema"
+              wert={e.thema === 'alle' ? 'alle' : String(e.thema)}
+              optionen={[['alle', 'Alle'], ...daten.themen.map((t): [string, string] => [String(t.id), t.name])]}
+              onWahl={(w) => setze({ thema: w === 'alle' ? 'alle' : Number(w) })}
+            />
+            {!suche && (
+              <label className="wort">
+                <span>{SORTIERUNG_KURZ[e.sortierung]}</span>
+                <Runter />
+                <select
+                  aria-label="Sortierung"
+                  value={e.sortierung}
+                  onChange={(ev) => setze({ sortierung: ev.target.value as LiederEinstellung['sortierung'] })}
+                >
+                  {SORTIERUNG.map(([k, t]) => (
+                    <option key={k} value={k}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
-          </ul>
-          {weitere.length > 0 && (
-            <section className="section">
-              <h3>Weitere Treffer</h3>
-              <ul className="list">
-                {weitere.map((l) => (
-                  <LiedZeile key={l.id} lied={l} onOeffne={oeffne} gewaehlt={l.id === gewaehlt} />
-                ))}
-              </ul>
-            </section>
+          </div>
+          {daten.stand.art === 'bereit' && (
+            <div className="filterfuss">
+              <span>
+                {zaehler}
+                {istAnfang && `, gezählt ${zeitraum(daten.statistik.quartale)}`}
+              </span>
+              {!istAnfang && (
+                <button className="textbtn light" type="button" onClick={() => nav.setLieder(LIEDER_ANFANG)}>
+                  Zurücksetzen
+                </button>
+              )}
+            </div>
           )}
-        </>
-      )}
+        </div>
+
+        {daten.stand.art === 'laedt' && <p className="note">Lädt …</p>}
+        {daten.stand.art === 'fehler' && <Fehlerkarte text={daten.stand.text} nochmal={daten.neuLaden} />}
+        {daten.stand.art === 'bereit' && (
+          <>
+            <ul className="list" aria-label="Liedliste">
+              {liste.map((l) => (
+                <LiedZeile key={l.id} lied={l} onOeffne={oeffne} gewaehlt={l.id === gewaehlt} />
+              ))}
+              {liste.length === 0 && (
+                <li>
+                  <p className="empty liste-leer">
+                    {suche
+                      ? weitere.length
+                        ? 'Keine Treffer mit diesen Filtern.'
+                        : 'Keine Treffer.'
+                      : 'Keine Lieder für diese Auswahl.'}
+                  </p>
+                </li>
+              )}
+            </ul>
+            {weitere.length > 0 && (
+              <Teil titel="Weitere Treffer">
+                <ul className="list">
+                  {weitere.map((l) => (
+                    <LiedZeile key={l.id} lied={l} onOeffne={oeffne} gewaehlt={l.id === gewaehlt} />
+                  ))}
+                </ul>
+              </Teil>
+            )}
+          </>
+        )}
+      </Seite>
     </div>
   )
 }
 
-function LiedZeile({ lied, onOeffne, gewaehlt }: { lied: Lied; onOeffne: (l: Lied) => void; gewaehlt?: boolean }) {
+/** Ein Lied in einer Liste: Nummer, Titel, wann zuletzt, rechts die Zählung */
+export function LiedZeile({ lied, onOeffne, gewaehlt }: { lied: Lied; onOeffne: (l: Lied) => void; gewaehlt?: boolean }) {
   const daten = useDaten()
   const hinweise = daten.offeneHinweise.get(lied.id) ?? 0
   const jeGesungen = daten.statistik.zuletzt.has(lied.id) || daten.statistik.geplant.has(lied.id)
-  const unbekannt = lied.status === 'unbekannt'
+  const zaehlt = lied.status === 'erlernt' || jeGesungen
   return (
-    <li className={unbekannt ? 'dim' : undefined}>
+    <li className={lied.status === 'unbekannt' ? 'dim' : undefined}>
       <button className="listbtn" type="button" aria-current={gewaehlt ? 'true' : undefined} onClick={() => onOeffne(lied)}>
         <span className="num">{kennung(lied)}</span>
         <span className="main">
           <span className="title">{lied.titel}</span>
           <span className="meta">
             {lied.status !== 'erlernt' && <span className="vermerk">{STATUS_TEXT[lied.status] ?? lied.status}</span>}
-            {(lied.status === 'erlernt' || jeGesungen) && <Gesungen liedId={lied.id} />}
+            {zaehlt && <Zuletzt liedId={lied.id} />}
             <HinweisMarke n={hinweise} />
           </span>
         </span>
-        <Rechts size={18} />
+        {zaehlt && <Zaehlung liedId={lied.id} />}
       </button>
     </li>
   )

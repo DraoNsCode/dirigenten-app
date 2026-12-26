@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Kopf, Zurueck } from '../bausteine'
+import { Seite } from '../bausteine'
 import { kennung, normal, notenPruefen, STATUS_TEXT, useDaten, type NeuesLied } from '../daten'
 import { useMeldung } from '../meldung'
 import { useNav } from '../navigation'
@@ -73,9 +73,7 @@ export default function LiedNeu() {
   }
 
   return (
-    <>
-      <Zurueck text="Menü" />
-      <Kopf eyebrow="Außerhalb des Liederbuchs" titel="Lied hinzufügen" klein />
+    <Seite zurueck="Menü" vor="Außerhalb des Liederbuchs" titel="Lied hinzufügen">
 
       <form className="formular" onSubmit={anlegen}>
         <div className="field">
@@ -196,7 +194,7 @@ export default function LiedNeu() {
           {laeuft ? (datei ? 'Wird angelegt, Noten werden hochgeladen …' : 'Wird angelegt …') : 'Lied anlegen'}
         </button>
       </form>
-    </>
+    </Seite>
   )
 }
 

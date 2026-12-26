@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Kopf, Zurueck } from '../bausteine'
+import { Seite } from '../bausteine'
 import { useNav } from '../navigation'
 import { Runter } from '../symbole'
 import { Abschnitt } from '../uebungen/Teile'
@@ -146,27 +146,23 @@ export default function FamilieSeite({ id, stufe }: { id: string; stufe?: string
 
   if (!f) {
     return (
-      <>
-        <Zurueck text={zurueck} />
+      <Seite zurueck={zurueck} titel="">
         <p className="note">{stand.art === 'bereit' ? 'Familie nicht gefunden.' : stand.art === 'fehler' ? 'Die Themen konnten nicht geladen werden.' : 'Lädt …'}</p>
-      </>
+      </Seite>
     )
   }
 
   const g = f.grund
   const mitMetronom = METRONOM_PHASEN.includes(f.phase)
   return (
-    <>
-      <Zurueck text={zurueck} />
-      <Kopf
-        eyebrow={f.phase}
-        titel={f.name}
-        klein
-        rechts={<ThemenWahlKnopf wahl={{ familie: f.id, einheit: 'grund' }} name={`${f.name}, Grundübung`} />}
-      />
-
+    <Seite
+      zurueck={zurueck}
+      vor={f.phase}
+      titel={f.name}
+      rechts={<ThemenWahlKnopf wahl={{ familie: f.id, einheit: 'grund' }} name={`${f.name}, Grundübung`} />}
+    >
       <section className="ein-teil">
-        {g.name !== f.name && <h2 className="ein-teilname">{g.name}</h2>}
+        {g.name !== f.name && <h2>{g.name}</h2>}
         {g.noten && <NotenAnsicht abc={g.noten} hinweis={g.notenHinweis} lage={g.lage} mitMetronom={mitMetronom} />}
         <p className="ue-ziel">{g.ziel}</p>
         <Durchfuehrung a={g} />
@@ -183,6 +179,6 @@ export default function FamilieSeite({ id, stufe }: { id: string; stufe?: string
         </Abschnitt>
       )}
       <ThemenLeiste />
-    </>
+    </Seite>
   )
 }

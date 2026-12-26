@@ -1,4 +1,4 @@
-import { Kopf, Zurueck } from '../bausteine'
+import { Seite } from '../bausteine'
 import { useNav, type Ansicht } from '../navigation'
 import Grafik from '../uebungen/Grafik'
 import Noten from '../uebungen/Noten'
@@ -26,10 +26,9 @@ export default function UebungSeite({ id }: { id: string }) {
 
   if (!s || !u) {
     return (
-      <>
-        <Zurueck text={zurueck} />
+      <Seite zurueck={zurueck} titel="">
         <p className="note">{stand.art === 'bereit' ? 'Übung nicht gefunden.' : stand.art === 'fehler' ? 'Die Übungen konnten nicht geladen werden.' : 'Lädt …'}</p>
-      </>
+      </Seite>
     )
   }
 
@@ -39,9 +38,7 @@ export default function UebungSeite({ id }: { id: string }) {
   const erklaerungen = (u.erklaerungen ?? []).map((e) => s.erklaerungen.get(e)).filter((e) => !!e)
 
   return (
-    <>
-      <Zurueck text={zurueck} />
-      <Kopf eyebrow={haupt ? `${haupt.nr} · ${haupt.name}` : 'Übung'} titel={u.titel} klein />
+    <Seite zurueck={zurueck} vor={haupt ? `${haupt.nr} · ${haupt.name}` : 'Übung'} titel={u.titel}>
 
       <p className="ue-ziel">{u.ziel}</p>
       {u.stufen?.length ? (
@@ -179,6 +176,6 @@ export default function UebungSeite({ id }: { id: string }) {
         </p>
       </section>
       <AuswahlLeiste />
-    </>
+    </Seite>
   )
 }

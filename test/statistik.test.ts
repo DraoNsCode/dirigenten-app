@@ -21,9 +21,20 @@ describe('Statistik', () => {
     expect(s.zuletzt.get(2)).toBe('2026-12-26')
   })
 
-  it('springt am Jahreswechsel nicht auf null', () => {
-    const s = statistikVon([z('2026-12-20', 1), z('2026-01-02', 1), z('2026-01-01', 1)], ausIso('2027-01-01'))
-    expect(s.anzahl.get(1)).toBe(2) // 1.1.2026 liegt genau ein Jahr zurück und fällt heraus
+  it('zählt das laufende Quartal und die beiden davor', () => {
+    const s = statistikVon([z('2026-03-31', 1), z('2026-04-01', 1), z('2026-09-30', 1), z('2026-10-01', 1), z('2026-12-26', 1)], heute)
+    expect(s.quartale.map((q) => q.name)).toEqual(['Apr–Juni', 'Juli–Sept', 'Okt–Dez'])
+    expect(s.anzahl.get(1)).toBe(4) // der 31.3. liegt vor dem ältesten Quartal
+    expect(s.jeQuartal.get(1)).toEqual([1, 1, 2])
+  })
+
+  it('wirft zum neuen Quartal nur das älteste heraus', () => {
+    const eintraege = [z('2026-05-03', 1), z('2026-08-02', 1), z('2026-11-01', 1), z('2026-12-27', 1)]
+    expect(statistikVon(eintraege, ausIso('2026-12-31')).anzahl.get(1)).toBe(4)
+    const neu = statistikVon(eintraege, ausIso('2027-01-01'))
+    expect(neu.quartale.map((q) => `${q.von}/${q.bis}`)).toEqual(['2026-07-01/2026-09-30', '2026-10-01/2026-12-31', '2027-01-01/2027-03-31'])
+    expect(neu.anzahl.get(1)).toBe(3)
+    expect(neu.jeQuartal.get(1)).toEqual([1, 2, 0])
   })
 
   it('„zuletzt“ reicht weiter zurück als die Zählung', () => {

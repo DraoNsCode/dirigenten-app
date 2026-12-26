@@ -1,4 +1,4 @@
-import { Kopf, Zurueck } from '../bausteine'
+import { Seite, Teil } from '../bausteine'
 import { useDaten } from '../daten'
 import {
   besondereTage,
@@ -33,7 +33,8 @@ function wochen() {
   return r
 }
 
-export default function Wochen() {
+/** fest: am PC neben dem Wochenplan, solange dort nichts anderes offen ist (ohne „Schließen“) */
+export default function Wochen({ fest }: { fest?: boolean }) {
   const nav = useNav()
   // nach Monaten gegliedert (eine Woche gehört zum Monat ihres Donnerstags)
   const gruppen: (ReturnType<typeof wochenMonat> & { wochen: Date[] })[] = []
@@ -53,24 +54,21 @@ export default function Wochen() {
   }
 
   return (
-    <>
-      <Zurueck text={nav.vorher?.v === 'woche' ? 'Wochenplan' : 'Menü'} />
-      <Kopf eyebrow="Übersicht" titel="Wochenübersicht" klein />
+    <Seite
+      zurueck={fest ? undefined : nav.vorher?.v === 'woche' ? 'Wochenplan' : 'Menü'}
+      titel="Wochenübersicht"
+      unter="Dieser Monat und die nächsten drei"
+    >
       {gruppen.map((g) => (
-        <section className="wochen-gruppe" key={`${g.jahr}-${g.monat}`}>
-          <h3>
-            {g.name}
-            {g.jahr !== heute().getFullYear() && ` ${g.jahr}`}
-          </h3>
+        <Teil key={`${g.jahr}-${g.monat}`} titel={g.jahr === heute().getFullYear() ? g.name : `${g.name} ${g.jahr}`}>
           <ul className="list">
             {g.wochen.map((montag) => (
               <WochenZeile key={montag.getTime()} montag={montag} markiert={markiert} onOeffnen={oeffnen} />
             ))}
           </ul>
-        </section>
+        </Teil>
       ))}
-      <p className="note">Aktueller Monat und die nächsten drei Monate. Antippen öffnet die Woche im Wochenplan.</p>
-    </>
+    </Seite>
   )
 }
 

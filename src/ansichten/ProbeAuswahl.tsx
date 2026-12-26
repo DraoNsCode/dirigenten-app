@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from 'react'
-import { Kopf, Zurueck } from '../bausteine'
+import { Seite } from '../bausteine'
 import { useMeldung } from '../meldung'
 import { useNav } from '../navigation'
 import { Kreuz } from '../symbole'
@@ -64,9 +64,7 @@ export default function ProbeAuswahl({ fest }: { fest?: boolean }) {
   const folien = folienFolge(auswahl.schluessel.map(punkt).map((p) => p.folie))
 
   return (
-    <>
-      {!fest && <Zurueck text={zurueckText(nav.vorher)} />}
-      <Kopf eyebrow={probeZeile()} titel="Auswahl" klein />
+    <Seite zurueck={fest ? undefined : zurueckText(nav.vorher)} titel="Auswahl" unter={probeZeile()}>
 
       {!d && <p className="note">{stand.art === 'fehler' ? 'Die Themen konnten nicht geladen werden.' : 'Lädt …'}</p>}
 
@@ -139,7 +137,7 @@ export default function ProbeAuswahl({ fest }: { fest?: boolean }) {
           </button>
         </>
       )}
-    </>
+    </Seite>
   )
 }
 

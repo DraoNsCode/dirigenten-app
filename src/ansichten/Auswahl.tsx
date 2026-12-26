@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Kopf, Zurueck } from '../bausteine'
+import { Seite } from '../bausteine'
 import { useNav } from '../navigation'
 import { Kreuz, PfeilHoch, PfeilRunter } from '../symbole'
 import { MAX_SCHRITT, MIN_SCHRITT, schritteText, tonartName } from '../uebungen/abc'
@@ -19,9 +19,7 @@ export default function Auswahl() {
   const n = auswahl.punkte.length
 
   return (
-    <>
-      <Zurueck text="Sammlung" />
-      <Kopf eyebrow="Probenfolien" titel="Auswahl" klein />
+    <Seite zurueck="Sammlung" vor="Probenfolien" titel="Auswahl">
 
       {!s && <p className="note">{stand.art === 'fehler' ? 'Die Übungen konnten nicht geladen werden.' : 'Lädt …'}</p>}
 
@@ -105,7 +103,7 @@ export default function Auswahl() {
           </button>
         </>
       )}
-    </>
+    </Seite>
   )
 }
 
@@ -160,8 +158,7 @@ function Export({ s, punkte }: { s: Sammlung; punkte: AuswahlPunkt[] }) {
   }
 
   return (
-    <section className="card export">
-      <h2>Probenfolien</h2>
+    <section className="card export" aria-label="Probenfolien">
       {stand.art === 'bereit' && (
         <button className="primary" type="button" onClick={erzeugen}>
           <Uebernehmen />

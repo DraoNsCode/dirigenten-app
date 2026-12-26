@@ -1,4 +1,4 @@
-import { Kopf, Zurueck } from '../bausteine'
+import { Seite } from '../bausteine'
 import { useNav } from '../navigation'
 import Grafik from '../uebungen/Grafik'
 import Noten from '../uebungen/Noten'
@@ -18,12 +18,11 @@ export default function ErklaerungSeite({ id }: { id: string }) {
 
   if (!s || !e) {
     return (
-      <>
-        <Zurueck text={zurueck} />
+      <Seite zurueck={zurueck} titel="">
         <p className="note">
           {stand.art === 'bereit' ? 'Erklärung nicht gefunden.' : stand.art === 'fehler' ? 'Die Übungen konnten nicht geladen werden.' : 'Lädt …'}
         </p>
-      </>
+      </Seite>
     )
   }
 
@@ -33,9 +32,7 @@ export default function ErklaerungSeite({ id }: { id: string }) {
   const absaetze = (e.text ?? '').split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean)
 
   return (
-    <>
-      <Zurueck text={zurueck} />
-      <Kopf eyebrow={haupt ? `Erklärung · ${haupt.nr} ${haupt.name}` : 'Erklärung'} titel={e.titel} klein />
+    <Seite zurueck={zurueck} vor={haupt ? `Erklärung · ${haupt.nr} ${haupt.name}` : 'Erklärung'} titel={e.titel}>
 
       <p className="ue-ziel">{e.kern}</p>
       <AuswahlKnopf punkt={{ art: 'erklaerung', id: e.id }} />
@@ -91,6 +88,6 @@ export default function ErklaerungSeite({ id }: { id: string }) {
         </p>
       </section>
       <AuswahlLeiste />
-    </>
+    </Seite>
   )
 }
