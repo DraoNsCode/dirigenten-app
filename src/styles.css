@@ -34,18 +34,14 @@
   --balken-leer: inherit; --haupt: inherit; --auf-haupt: inherit; --gewaehlt: inherit; --feld: inherit; --gefahr: inherit; --gold: inherit;
   color-scheme: inherit;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --nacht: #1b2f59; --blatt: #0f1729; --leiste: #0f1729;
-    color-scheme: dark;
-  }
-  :root:not([data-theme='light']), :root:not([data-theme='light']) .blatt, :root:not([data-theme='light']) .detail-bereich {
-    color-scheme: dark;
-    --text: #f1ead8; --leise: #aeb4c3; --strich: rgba(245, 236, 212, .16); --strich-stark: rgba(245, 236, 212, .5);
-    --akzent: #eebd59; --balken: #eebd59; --balken-leer: rgba(245, 236, 212, .28);
-    --haupt: #f5ecd4; --auf-haupt: #1a2f5a; --gewaehlt: rgba(245, 236, 212, .09); --feld: rgba(245, 236, 212, .06);
-    --gefahr: #ffb0a0; --gold: #eebd59;
-  }
+/* Dunkel: gewählt im Menü oder vom Gerät übernommen (darstellung.ts) */
+:root[data-theme='dark'] { --nacht: #1b2f59; --blatt: #0f1729; --leiste: #0f1729; }
+:root[data-theme='dark'], [data-theme='dark'] .blatt, [data-theme='dark'] .detail-bereich {
+  color-scheme: dark;
+  --text: #f1ead8; --leise: #aeb4c3; --strich: rgba(245, 236, 212, .16); --strich-stark: rgba(245, 236, 212, .5);
+  --akzent: #eebd59; --balken: #eebd59; --balken-leer: rgba(245, 236, 212, .28);
+  --haupt: #f5ecd4; --auf-haupt: #1a2f5a; --gewaehlt: rgba(245, 236, 212, .09); --feld: rgba(245, 236, 212, .06);
+  --gefahr: #ffb0a0; --gold: #eebd59;
 }
 
 /* ---------- Grundlagen ---------- */

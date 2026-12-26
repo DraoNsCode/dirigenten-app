@@ -33,6 +33,7 @@ Dieselbe Formensprache wie die Sänger-App („Bühne und Blatt“), hier im Bla
 - **Bühne** (dunkel): worum es gerade geht und die häufigsten Handgriffe. **Blatt** (hell, gewölbte Kante): lesen und auswählen. Jede Ansicht benutzt dafür `Seite` aus `src/bausteine.tsx`.
 - Am PC liegt die Liste links auf der Bühne, das Einzelne rechts auf dem Blatt. Dort steht auch ohne Auswahl etwas Nützliches: Wochenübersicht, Repertoire im Überblick, erstes Thema oder die Folienauswahl.
 - Farben heißen nach ihrer Aufgabe (`--text`, `--leise`, `--akzent`, `--haupt` …) und werden je Fläche gesetzt. Dadurch passt jeder Baustein auf Bühne und Blatt, hell und dunkel.
+- Hell oder dunkel: Im Menü wählt man je Gerät „Wie das Gerät“ (Vorgabe), „Hell“ oder „Dunkel“ (`src/darstellung.ts`).
 - Bilder: die Hand vom App-Bild und vier gemalte Gegenstände (`werkzeug/bilder/`). `werkzeug/bilder.py` stellt sie frei und legt sie in `src/bilder/` ab.
 - Barlow bleibt nur für die Silben unter den Noten. Die Folien-PDFs haben eigene Schriften und sind unverändert.
 

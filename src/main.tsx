@@ -8,6 +8,7 @@ import './schriften.css'
 import './styles.css'
 
 import App from './App'
+import { darstellungVerwalten } from './darstellung'
 import { fassungVerwalten } from './fassung'
 
 // Nach jeder Veröffentlichung haben nachgeladene Programmteile (z. B. der PDF-Export) neue Dateinamen;
@@ -34,6 +35,8 @@ if (new URL(window.location.href).searchParams.has('neu')) {
   url.searchParams.delete('neu')
   history.replaceState(history.state, '', url.toString())
 }
+
+darstellungVerwalten()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

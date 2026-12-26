@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Seite, Teil } from '../bausteine'
+import { useDarstellung, type Darstellung } from '../darstellung'
 import { useDaten } from '../daten'
 import { fehlerText } from '../fehler'
 import { zeitpunkt } from '../kalender'
@@ -8,6 +9,7 @@ import { useNav } from '../navigation'
 import { useNoten } from '../noten'
 import { supabase } from '../supabase'
 import { Abmelden, Balken, Datei, Neu, Plus, Rechts, Wochen } from '../symbole'
+import { Woerter } from './Filterwahl'
 
 declare const __STAND__: string
 
@@ -51,6 +53,8 @@ export default function Menue({ email }: { email: string }) {
 
       <AufDemGeraet />
 
+      <HellOderDunkel />
+
       <Teil titel="Anmeldung">
         <p>Angemeldet als {email}</p>
         <button className="textbtn" type="button" onClick={abmelden} disabled={laeuft}>
@@ -61,6 +65,21 @@ export default function Menue({ email }: { email: string }) {
 
       <p className="note">Stand der App: {__STAND__}</p>
     </Seite>
+  )
+}
+
+const DARSTELLUNGEN: [Darstellung, string][] = [
+  ['geraet', 'Wie das Gerät'],
+  ['hell', 'Hell'],
+  ['dunkel', 'Dunkel'],
+]
+
+function HellOderDunkel() {
+  const [darstellung, setDarstellung] = useDarstellung()
+  return (
+    <Teil titel="Hell oder dunkel">
+      <Woerter name="Hell oder dunkel" wert={darstellung} optionen={DARSTELLUNGEN} onWahl={(w) => setDarstellung(w as Darstellung)} />
+    </Teil>
   )
 }
 
