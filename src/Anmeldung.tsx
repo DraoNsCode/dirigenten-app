@@ -33,7 +33,7 @@ export default function Anmeldung() {
         <div className="goldline" />
       </header>
       <p className="note">
-        Nur für die Dirigenten. Einmal anmelden, danach bleibt dieses Handy angemeldet.
+        Nur für die Dirigenten. Einmal anmelden, danach bleibt dieses Gerät angemeldet.
       </p>
       <form onSubmit={anmelden} noValidate>
         <div className="field">

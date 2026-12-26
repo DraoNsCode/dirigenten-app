@@ -1,12 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { supabase } from '../supabase'
+import { alsJson, ausGeraet, ausNetz } from '../ablage'
 import { FORMAT, type Bereich, type Erklaerung, type GrafikDatei, type Gruppe, type SammlungDatei, type Uebung } from './typen'
 
 // Übungssammlung: Der GitHub-Ablauf im privaten Repo chor-uebungen lädt bei jeder Änderung
 // uebungen.json und grafiken.json in den privaten Supabase-Speicher „uebungen“ (nur angemeldete Konten).
-// Geladen wird erst, wenn eine Übungs-Ansicht sie braucht; danach bleibt sie im Speicher der App.
+// Geladen wird erst, wenn eine Übungs-Ansicht sie braucht: sofort die letzte Fassung vom Gerät, dann die aktuelle.
 
-const SPEICHER = 'uebungen'
+const DATEIEN = ['uebungen.json', 'grafiken.json']
 /** Nach so langer Abwesenheit wird beim Zurückkehren in die App neu geladen */
 const NEU_NACH_MS = 10 * 60_000
 
@@ -28,12 +28,6 @@ type Kontext = { stand: Stand; anfordern: () => void; neuLaden: () => void }
 
 const SammlungKontext = createContext<Kontext | null>(null)
 
-async function ladeJson<T>(pfad: string): Promise<T> {
-  const { data, error } = await supabase.storage.from(SPEICHER).download(pfad)
-  if (error) throw error
-  return JSON.parse(await data.text()) as T
-}
-
 function aufbereiten(d: SammlungDatei, grafiken: GrafikDatei): Sammlung {
   const bereiche = new Map<string, BereichInfo>()
   for (const g of d.gruppen) for (const b of g.bereiche) bereiche.set(b.id, { ...b, gruppe: g })
@@ -46,6 +40,14 @@ function aufbereiten(d: SammlungDatei, grafiken: GrafikDatei): Sammlung {
     familien: d.familien ?? {},
     grafiken,
   }
+}
+
+function pruefen([uebungen, grafiken]: ArrayBuffer[]): Sammlung {
+  const d = alsJson<SammlungDatei>(uebungen)
+  if (d.format !== FORMAT) {
+    throw new Error(`Die Übungsdaten haben das Format „${d.format}“, die App kennt „${FORMAT}“. Die App muss angepasst werden.`)
+  }
+  return aufbereiten(d, alsJson<GrafikDatei>(grafiken))
 }
 
 function fehlerText(err: unknown): { text: string; fehlt?: boolean } {
@@ -63,11 +65,11 @@ export function SammlungProvider({ children }: { children: ReactNode }) {
     laeuft.current = true
     setStand((s) => (s.art === 'bereit' ? s : { art: 'laedt' }))
     try {
-      const [d, g] = await Promise.all([ladeJson<SammlungDatei>('uebungen.json'), ladeJson<GrafikDatei>('grafiken.json')])
-      if (d.format !== FORMAT) {
-        throw new Error(`Die Übungsdaten haben das Format „${d.format}“, die App kennt „${FORMAT}“. Die App muss angepasst werden.`)
+      if (!geladenUm.current) {
+        const da = (await Promise.all(DATEIEN.map(ausGeraet))).filter((b) => b !== undefined)
+        if (da.length === DATEIEN.length) try { setStand({ art: 'bereit', s: pruefen(da) }) } catch { /* weiter mit dem Netz */ }
       }
-      setStand({ art: 'bereit', s: aufbereiten(d, g) })
+      setStand({ art: 'bereit', s: pruefen(await Promise.all(DATEIEN.map(ausNetz))) })
       geladenUm.current = Date.now()
     } catch (err) {
       // Eine schon geladene Sammlung bleibt stehen, wenn das Aktualisieren scheitert

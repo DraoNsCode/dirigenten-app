@@ -25,6 +25,8 @@ type Kontext = {
   /** Neue Reihenfolge setzen (nach dem Ziehen); nur vorhandene Schlüssel, fehlende bleiben hinten */
   ordnen: (reihenfolge: string[]) => void
   leeren: () => void
+  /** Eine frühere Auswahl wiederherstellen (für „Rückgängig“) */
+  setzen: (schluessel: string[]) => void
 }
 
 const AuswahlKontext = createContext<Kontext | null>(null)
@@ -92,7 +94,7 @@ export function ThemenAuswahlProvider({ children }: { children: ReactNode }) {
   const leeren = useCallback(() => setSchluessel([]), [])
 
   const wert = useMemo(
-    () => ({ schluessel, enthaelt, vonFamilie, umschalten, entfernen, familieEntfernen, ordnen, leeren }),
+    () => ({ schluessel, enthaelt, vonFamilie, umschalten, entfernen, familieEntfernen, ordnen, leeren, setzen: setSchluessel }),
     [schluessel, enthaelt, vonFamilie, umschalten, entfernen, familieEntfernen, ordnen, leeren],
   )
   return <AuswahlKontext.Provider value={wert}>{children}</AuswahlKontext.Provider>

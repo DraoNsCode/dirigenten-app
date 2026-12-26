@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useDaten } from './daten'
-import { ausIso, heute, kurzDatum } from './kalender'
+import { ausIso, kurzDatum } from './kalender'
 import { useBereich, useNav } from './navigation'
 import { Info, Kreuz, Links } from './symbole'
 
@@ -60,18 +60,19 @@ export function HinweisMarke({ n }: { n: number }) {
   )
 }
 
-/** Label „wie oft gesungen“ (laufendes Jahr) und „zuletzt gesungen“ */
+/** Label „wie oft gesungen“ (letzte zwölf Monate), „zuletzt gesungen“ und der nächste geplante Gottesdienst */
 export function Gesungen({ liedId }: { liedId: number }) {
   const { statistik } = useDaten()
-  const n = statistik.anzahlJahr.get(liedId) ?? 0
+  const n = statistik.anzahl.get(liedId) ?? 0
   const z = statistik.zuletzt.get(liedId)
-  const jahr = heute().getFullYear()
+  const g = statistik.geplant.get(liedId)
   return (
     <>
-      <span className={`lbl c${Math.min(n, 5)}`} aria-label={`${jahr} ${n}-mal gesungen`}>
+      <span className={`lbl c${Math.min(n, 5)}`} aria-label={`${n}-mal gesungen in den letzten zwölf Monaten`}>
         {n}
       </span>
-      {z ? `zuletzt ${kurzDatum(ausIso(z), true)}` : `${jahr} noch nicht gesungen`}
+      {z ? `zuletzt ${kurzDatum(ausIso(z), true)}` : 'noch nicht gesungen'}
+      {g && <span className="geplant">geplant {kurzDatum(ausIso(g), true)}</span>}
     </>
   )
 }
@@ -79,9 +80,12 @@ export function Gesungen({ liedId }: { liedId: number }) {
 export function Fehlerkarte({ text, nochmal }: { text: string; nochmal: () => void }) {
   return (
     <section className="card">
-      <h2>Keine Verbindung</h2>
-      <p>Die Daten konnten nicht geladen werden. Bitte prüfe das Internet.</p>
-      <p className="note">{text}</p>
+      <h2>Nicht geladen</h2>
+      <p>
+        {text === 'keine Verbindung'
+          ? 'Keine Verbindung, und auf diesem Gerät liegt noch kein Stand. Bitte prüfe das Internet.'
+          : `Die Daten konnten nicht geladen werden: ${text}`}
+      </p>
       <button className="textbtn" type="button" onClick={nochmal}>
         Noch einmal versuchen
       </button>

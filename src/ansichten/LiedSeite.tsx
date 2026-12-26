@@ -1,27 +1,20 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Kopf, Zurueck } from '../bausteine'
-import { kennung, STATUS_TEXT, useDaten, type Lied } from '../daten'
-import type { Zeile } from '../datenbank.types'
-import { ausIso, ereignisAusId, ereignisTitel, heute, iso, kurzDatum } from '../kalender'
+import { kennung, STATUS_TEXT, useDaten, type Hinweis, type HinweisArt, type Lied } from '../daten'
+import { ausIso, ereignisAusId, ereignisTitel, heute, iso, kurzDatum, type Ereignis } from '../kalender'
 import { useMeldung } from '../meldung'
 import { useNav } from '../navigation'
-import { supabase } from '../supabase'
-import { Datei, Plus, Runter } from '../symbole'
+import { Noten, Plus, Runter, Teilen, Datei } from '../symbole'
+import { ART_KLASSE, ART_TEXT, ARTEN } from './hinweise'
 import { DateiKnopf } from './NotenWahl'
+import { usePdfTeilen } from './pdfTeilen'
 
 // Lied-Seite: Angaben zum Lied, Status ändern, Noten öffnen, gesungen am, Hinweise.
 // Schwierigkeit und Thema sind fest eingestellt und hier nur zu sehen.
 // Lieder außerhalb des Liederbuchs (ZD/ZR): Noten hochladen, ersetzen, entfernen; Lied ganz löschen.
 
-type Hinweis = Zeile<'hinweise'>
-type Art = 'notiz' | 'problem' | 'uebeansatz'
-const ARTEN: [Art, string][] = [
-  ['notiz', 'Notiz'],
-  ['problem', 'Problem'],
-  ['uebeansatz', 'Übeansatz'],
-]
-const ART_TEXT: Record<string, string> = Object.fromEntries(ARTEN)
-const ART_KLASSE: Record<string, string> = { notiz: 'notiz', problem: 'problem', uebeansatz: 'uebe' }
+/** So viele Tage stehen unter „Gesungen am“, bis man alle aufklappt */
+const LETZTE = 6
 
 const ZURUECK_TEXT: Record<string, string> = { woche: 'Wochenplan', lieder: 'Lieder', menue: 'Menü', uebung: 'Übung', erklaerung: 'Erklärung' }
 
@@ -30,25 +23,8 @@ export default function LiedSeite({ id }: { id: number }) {
   const daten = useDaten()
   const zeige = useMeldung()
   const lied = daten.lieder.get(id)
-  const [noten, setNoten] = useState<{ pfad: string; url: string } | null>(null)
-  const pfad = lied?.noten_pfad ?? null
-  // Link gilt nur für die Datei, für die er erzeugt wurde (nach dem Ersetzen neu erzeugen)
-  const notenUrl = noten && noten.pfad === pfad ? noten.url : null
-
-  // Noten-Link vorab erzeugen, damit „Noten öffnen“ ein direkter Link ist (zuverlässig auf dem iPhone)
-  useEffect(() => {
-    if (!pfad) return
-    let aktiv = true
-    supabase.storage
-      .from('noten')
-      .createSignedUrl(pfad, 3600)
-      .then(({ data, error }) => {
-        if (aktiv) setNoten({ pfad, url: error || !data ? 'fehler' : data.signedUrl })
-      })
-    return () => {
-      aktiv = false
-    }
-  }, [pfad])
+  const teilen = usePdfTeilen()
+  const [alleTage, setAlleTage] = useState(false)
 
   if (!lied) {
     return (
@@ -59,15 +35,16 @@ export default function LiedSeite({ id }: { id: number }) {
     )
   }
 
-  const jahr = heute().getFullYear()
-  const anzahl = daten.statistik.anzahlJahr.get(id) ?? 0
+  const anzahl = daten.statistik.anzahl.get(id) ?? 0
   const zuletzt = daten.statistik.zuletzt.get(id)
   const thema = daten.themen.find((t) => t.id === lied.kategorie_id)
-  const gesungenAm = daten.ereignisIds
-    .filter((eid) => !eid.endsWith('|pr') && (daten.proEreignis.get(eid) ?? []).includes(id))
-    .sort((a, b) => b.localeCompare(a))
-    .slice(0, 6)
+  const termine = daten.ereignisIds
+    .filter((eid) => daten.proEreignis.get(eid)?.includes(id))
+    .sort()
     .map(ereignisAusId)
+  const tag = iso(heute())
+  const geplant = termine.filter((e) => e.iso > tag)
+  const gesungenAm = termine.filter((e) => e.iso <= tag && e.art === 'gd').reverse()
   const seiten =
     lied.buchseite_von == null
       ? ''
@@ -141,7 +118,7 @@ export default function LiedSeite({ id }: { id: number }) {
           </dd>
         </div>
         <div>
-          <dt>Gesungen {jahr}</dt>
+          <dt>Gesungen, 12 Monate</dt>
           <dd>
             <span className={`lbl c${Math.min(anzahl, 5)}`}>{anzahl}</span>
             <span className="later">{zuletzt ? `zuletzt ${kurzDatum(ausIso(zuletzt), true)}` : 'noch nicht'}</span>
@@ -149,29 +126,36 @@ export default function LiedSeite({ id }: { id: number }) {
         </div>
       </dl>
 
-      {lied.noten_pfad &&
-        (notenUrl && notenUrl !== 'fehler' ? (
-          <a className="primary links" href={notenUrl} target="_blank" rel="noopener noreferrer">
-            <Datei />
+      {lied.noten_pfad && (
+        <div className="noten-knoepfe">
+          <button className="primary links" type="button" onClick={() => nav.geh({ v: 'noten', titel: kennung(lied), lieder: [id] })}>
+            <Noten />
             <span>Noten öffnen</span>
             {seiten && <span className="sub">{seiten}</span>}
-          </a>
-        ) : (
-          <button className="primary links" type="button" disabled>
-            <Datei />
-            <span>{notenUrl === 'fehler' ? 'Noten nicht erreichbar' : 'Noten werden vorbereitet …'}</span>
           </button>
-        ))}
+          <button className="textbtn light" type="button" onClick={() => void teilen(lied)}>
+            <Teilen />
+            PDF öffnen oder teilen
+          </button>
+        </div>
+      )}
       {!lied.im_buch && <ZettelNoten lied={lied} />}
 
+      {geplant.length > 0 && (
+        <section className="section">
+          <h3>Geplant</h3>
+          <Tage termine={geplant} />
+        </section>
+      )}
       {gesungenAm.length > 0 && (
         <section className="section">
           <h3>Gesungen am</h3>
-          <ul className="history">
-            {gesungenAm.map((e) => (
-              <li key={e.id}>{ereignisTitel(e)}{e.datum.getFullYear() !== jahr ? ` ${e.datum.getFullYear()}` : ''}</li>
-            ))}
-          </ul>
+          <Tage termine={alleTage ? gesungenAm : gesungenAm.slice(0, LETZTE)} />
+          {gesungenAm.length > LETZTE && (
+            <button className="textbtn light" type="button" onClick={() => setAlleTage(!alleTage)}>
+              {alleTage ? 'Weniger anzeigen' : `Alle anzeigen (${gesungenAm.length})`}
+            </button>
+          )}
         </section>
       )}
 
@@ -179,6 +163,20 @@ export default function LiedSeite({ id }: { id: number }) {
 
       {!lied.im_buch && <LiedLoeschen lied={lied} />}
     </>
+  )
+}
+
+/** Liste von Terminen; das Jahr steht dabei, wenn es nicht das laufende ist */
+function Tage({ termine }: { termine: Ereignis[] }) {
+  return (
+    <ul className="history">
+      {termine.map((e) => (
+        <li key={e.id}>
+          {ereignisTitel(e)}
+          {e.datum.getFullYear() !== heute().getFullYear() ? ` ${e.datum.getFullYear()}` : ''}
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -196,7 +194,7 @@ function ZettelNoten({ lied }: { lied: Lied }) {
     const problem = await daten.notenSetzen(lied, datei)
     setLaeuft(false)
     setEntfernenFragen(false)
-    if (problem) zeige(problem)
+    if (problem) zeige(problem, { fehler: true })
     else zeige(datei ? (lied.noten_pfad ? 'Noten ersetzt' : 'Noten hochgeladen') : 'Noten entfernt')
   }
 
@@ -245,23 +243,16 @@ function LiedLoeschen({ lied }: { lied: Lied }) {
   const daten = useDaten()
   const zeige = useMeldung()
   const [fragen, setFragen] = useState(false)
-  const [hinweise, setHinweise] = useState<number | null>(null)
   const [laeuft, setLaeuft] = useState(false)
   const karte = useRef<HTMLElement>(null)
 
   // Die Rückfrage steht ganz unten: ins Bild holen
   useEffect(() => {
     if (fragen) karte.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-  }, [fragen, hinweise])
+  }, [fragen])
 
   const termine = daten.ereignisIds.filter((eid) => (daten.proEreignis.get(eid) ?? []).includes(lied.id)).length
-
-  async function oeffnen() {
-    setFragen(true)
-    setHinweise(null)
-    const { count } = await supabase.from('hinweise').select('id', { count: 'exact', head: true }).eq('lied_id', lied.id)
-    setHinweise(count ?? 0)
-  }
+  const hinweise = daten.hinweise.get(lied.id)?.length ?? 0
 
   async function loeschen() {
     setLaeuft(true)
@@ -280,7 +271,7 @@ function LiedLoeschen({ lied }: { lied: Lied }) {
 
   if (!fragen) {
     return (
-      <button className="textbtn gefahr" type="button" onClick={oeffnen}>
+      <button className="textbtn gefahr" type="button" onClick={() => setFragen(true)}>
         Lied löschen …
       </button>
     )
@@ -294,16 +285,12 @@ function LiedLoeschen({ lied }: { lied: Lied }) {
         </b>{' '}
         endgültig löschen?
       </p>
-      {hinweise === null ? (
-        <p className="note">Prüft, was mitgelöscht wird …</p>
-      ) : (
-        <p className="note">
-          {aufzaehlung ? `Mitgelöscht werden ${aufzaehlung}.` : 'Das Lied ist nirgends eingetragen und hat keine Hinweise.'} Das lässt
-          sich nicht rückgängig machen.
-        </p>
-      )}
+      <p className="note">
+        {aufzaehlung ? `Mitgelöscht werden ${aufzaehlung}.` : 'Das Lied ist nirgends eingetragen und hat keine Hinweise.'} Das lässt
+        sich nicht rückgängig machen.
+      </p>
       <div className="btnrow">
-        <button className="ghost voll-gefahr" type="button" onClick={loeschen} disabled={laeuft || hinweise === null}>
+        <button className="ghost voll-gefahr" type="button" onClick={loeschen} disabled={laeuft}>
           {laeuft ? 'Wird gelöscht …' : 'Endgültig löschen'}
         </button>
         <button className="ghost plain" type="button" onClick={() => setFragen(false)} disabled={laeuft}>
@@ -346,98 +333,57 @@ function PersonAuswahl({
 
 type Formular = { modus: 'neu' } | { modus: 'bearbeiten'; id: number }
 
+/** Angefangene Texte überstehen einen Wechsel der Ansicht, solange die App offen ist (Schlüssel: Lied oder Hinweis) */
+const entwuerfe = new Map<string, { art: HinweisArt; text: string }>()
+
 function Hinweise({ liedId }: { liedId: number }) {
   const daten = useDaten()
   const zeige = useMeldung()
-  const [hinweise, setHinweise] = useState<Hinweis[] | null>(null)
-  const [fehler, setFehler] = useState(false)
-  const [formular, setFormular] = useState<Formular | null>(null)
+  const [formular, setFormular] = useState<Formular | null>(entwuerfe.has(`neu-${liedId}`) ? { modus: 'neu' } : null)
   const [zeigeGeschlossene, setZeigeGeschlossene] = useState(false)
+  const hinweise = daten.hinweise.get(liedId) ?? []
 
-  useEffect(() => {
-    let aktiv = true
-    supabase
-      .from('hinweise')
-      .select('*')
-      .eq('lied_id', liedId)
-      .order('datum', { ascending: false })
-      .order('id', { ascending: false })
-      .then(({ data, error }) => {
-        if (!aktiv) return
-        if (error) setFehler(true)
-        else setHinweise(data)
-      })
-    return () => {
-      aktiv = false
-    }
-  }, [liedId])
-
-  // Zähler für Woche und Liedliste aktuell halten
-  function uebernehme(neu: Hinweis[]) {
-    setHinweise(neu)
-    daten.setzeOffeneHinweise(liedId, neu.filter((h) => !h.geschlossen).length)
-  }
-
-  async function speichern(art: Art, text: string) {
-    if (!hinweise || !formular) return false
-    if (formular.modus === 'neu') {
-      const { data, error } = await supabase
-        .from('hinweise')
-        .insert({ lied_id: liedId, art, text, datum: iso(heute()) })
-        .select()
-        .single()
-      if (error || !data) {
-        zeige('Nicht gespeichert – keine Verbindung?')
-        return false
-      }
-      uebernehme([data, ...hinweise])
-    } else {
-      const hid = formular.id
-      const { error } = await supabase.from('hinweise').update({ art, text }).eq('id', hid)
-      if (error) {
-        zeige('Nicht gespeichert – keine Verbindung?')
-        return false
-      }
-      uebernehme(hinweise.map((h) => (h.id === hid ? { ...h, art, text } : h)))
-    }
+  async function speichern(art: HinweisArt, text: string) {
+    if (!formular) return false
+    const ok =
+      formular.modus === 'neu' ? await daten.hinweisAnlegen(liedId, art, text) : await daten.hinweisAendern(formular.id, { art, text })
+    if (!ok) return false
     setFormular(null)
     zeige('Hinweis gespeichert')
     return true
   }
 
   async function setzeGeschlossen(h: Hinweis, geschlossen: boolean) {
-    if (!hinweise) return
-    const { error } = await supabase.from('hinweise').update({ geschlossen }).eq('id', h.id)
-    if (error) return zeige('Nicht gespeichert – keine Verbindung?')
-    uebernehme(hinweise.map((x) => (x.id === h.id ? { ...x, geschlossen } : x)))
-    zeige(geschlossen ? 'Hinweis geschlossen' : 'Hinweis wieder geöffnet')
+    if (!(await daten.hinweisAendern(h.id, { geschlossen }))) return
+    if (geschlossen) {
+      zeige('Hinweis geschlossen', { aktion: { text: 'Rückgängig', tun: () => void daten.hinweisAendern(h.id, { geschlossen: false }) } })
+    } else zeige('Hinweis wieder geöffnet')
   }
 
-  const offen = (hinweise ?? []).filter((h) => !h.geschlossen)
-  const geschlossen = (hinweise ?? []).filter((h) => h.geschlossen)
+  const offen = hinweise.filter((h) => !h.geschlossen)
+  const geschlossen = hinweise.filter((h) => h.geschlossen)
 
   return (
     <section className="hinweise" aria-label="Hinweise">
       <div className="secthead">
         <h2>Hinweise</h2>
-        {!formular && hinweise && (
+        {!formular && (
           <button className="textbtn" type="button" onClick={() => setFormular({ modus: 'neu' })}>
             <Plus size={18} />
             Neu
           </button>
         )}
       </div>
-      {fehler && <p className="status-fehler">Hinweise konnten nicht geladen werden.</p>}
-      {!hinweise && !fehler && <p className="note">Lädt …</p>}
       {formular?.modus === 'neu' && (
-        <HinweisFormular onSpeichern={speichern} onAbbrechen={() => setFormular(null)} />
+        <HinweisFormular entwurf={`neu-${liedId}`} onSpeichern={speichern} onAbbrechen={() => setFormular(null)} />
       )}
-      {hinweise && offen.length === 0 && !formular && <p className="empty">Keine offenen Hinweise.</p>}
+      {offen.length === 0 && !formular && <p className="empty">Keine offenen Hinweise.</p>}
       {offen.map((h) =>
         formular?.modus === 'bearbeiten' && formular.id === h.id ? (
           <HinweisFormular
             key={h.id}
             start={h}
+            entwurf={`hinweis-${h.id}`}
             onSpeichern={speichern}
             onAbbrechen={() => setFormular(null)}
           />
@@ -506,23 +452,31 @@ function HinweisKarte({
 
 function HinweisFormular({
   start,
+  entwurf,
   onSpeichern,
   onAbbrechen,
 }: {
   start?: Hinweis
-  onSpeichern: (art: Art, text: string) => Promise<boolean>
+  entwurf: string
+  onSpeichern: (art: HinweisArt, text: string) => Promise<boolean>
   onAbbrechen: () => void
 }) {
-  const [art, setArt] = useState<Art>((start?.art as Art) ?? 'notiz')
-  const [text, setText] = useState(start?.text ?? '')
+  const angefangen = entwuerfe.get(entwurf)
+  const [art, setArt] = useState<HinweisArt>(angefangen?.art ?? (start?.art as HinweisArt | undefined) ?? 'notiz')
+  const [text, setText] = useState(angefangen?.text ?? start?.text ?? '')
   const [laeuft, setLaeuft] = useState(false)
+
+  useEffect(() => {
+    if (text.trim() && text !== start?.text) entwuerfe.set(entwurf, { art, text })
+    else entwuerfe.delete(entwurf)
+  }, [entwurf, art, text, start])
 
   async function absenden(e: FormEvent) {
     e.preventDefault()
     if (!text.trim()) return
     setLaeuft(true)
-    const ok = await onSpeichern(art, text.trim())
-    if (!ok) setLaeuft(false)
+    if (await onSpeichern(art, text.trim())) entwuerfe.delete(entwurf)
+    else setLaeuft(false)
   }
 
   return (
@@ -545,7 +499,14 @@ function HinweisFormular({
         <button className="ghost" type="submit" disabled={laeuft || !text.trim()}>
           {laeuft ? 'Speichert …' : 'Speichern'}
         </button>
-        <button className="ghost plain" type="button" onClick={onAbbrechen}>
+        <button
+          className="ghost plain"
+          type="button"
+          onClick={() => {
+            entwuerfe.delete(entwurf)
+            onAbbrechen()
+          }}
+        >
           Abbrechen
         </button>
       </div>

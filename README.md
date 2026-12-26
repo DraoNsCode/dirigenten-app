@@ -22,12 +22,32 @@ Im Code stehen nur die Projektadresse und der **öffentliche** Schlüssel von Su
 
 Neue Konten nur im Supabase-Dashboard anlegen: Authentication → Users → „Add user“ → „Create new user“, mit „Auto Confirm User“. Die freie Registrierung ist abgeschaltet.
 
+## Ohne Verbindung
+
+Die App startet und zeigt Wochenplan, Lieder und Hinweise auch ohne Verbindung. Ein Band oben nennt dann den Stand der Daten. Geändert werden kann nur mit Verbindung.
+
+| Was | Wo auf dem Gerät | Code |
+|---|---|---|
+| Programmteile | Speicher des Service Workers; die Dateiliste entsteht beim Bauen | `werkzeug/sw.js`, `werkzeug/service-worker.mjs`, `src/fassung.ts` |
+| Letzter Stand der Daten | IndexedDB | `src/daten.tsx`, `src/geraet.ts` |
+| Noten dieser und der nächsten Woche, auf Wunsch alle (Menü → „Auf diesem Gerät“) | IndexedDB | `src/noten.tsx` |
+| Übungen, Gemeindelogo | IndexedDB | `src/ablage.ts` |
+
+Beim Abmelden werden die Daten und Noten vom Gerät gelöscht. Nach einer Veröffentlichung meldet die App „Neue Fassung der App · Aktualisieren“; erst beim Antippen oder beim nächsten Start gilt sie.
+
 ## Entwickeln
 
 ```sh
 npm install
-npm run dev      # lokal starten
-npm run build    # Typprüfung und Bauen nach dist/
+npm run dev          # lokal starten, mit den echten Daten
+npm run demo         # lokal starten, mit erfundenen Daten im Arbeitsspeicher
+npm run demo:fertig  # wie „demo“, aber fertig gebaut, mit Service Worker
+npm test             # Prüfungen in test/
+npm run build        # Typprüfung und Bauen nach dist/
 ```
 
-Technik: React, TypeScript, Vite, `@supabase/supabase-js`. Datentypen der Datenbank: `src/datenbank.types.ts`.
+**Demo:** Anmelden mit `demo@example.org` und `demo`. Der nachgebaute Server (`werkzeug/demo.mjs`) kommt nie in die veröffentlichte App. Änderungen gelten bis zum Beenden. Ohne Verbindung ausprobieren: `POST /demo/netz?aus=1`, zurück mit `?aus=0`.
+
+**Prüfen:** Tests und Bauen laufen bei jedem Pull Request (`.github/workflows/pruefen.yml`) und vor jeder Veröffentlichung.
+
+Technik: React, TypeScript, Vite, `@supabase/supabase-js`; Notenanzeige mit `pdfjs-dist`. Datentypen der Datenbank: `src/datenbank.types.ts`.

@@ -1,19 +1,27 @@
 import { useState } from 'react'
 import { Kopf } from '../bausteine'
+import { useDaten } from '../daten'
+import { fehlerText } from '../fehler'
+import { zeitpunkt } from '../kalender'
+import { useMeldung } from '../meldung'
 import { useNav } from '../navigation'
+import { useNoten } from '../noten'
 import { supabase } from '../supabase'
-import { Abmelden, Datei, Plus, Rechts, Wochen } from '../symbole'
+import { Abmelden, Datei, Neu, Plus, Rechts, Wochen } from '../symbole'
 
 declare const __STAND__: string
 
 export default function Menue({ email }: { email: string }) {
   const nav = useNav()
+  const zeige = useMeldung()
   const [laeuft, setLaeuft] = useState(false)
 
   async function abmelden() {
     setLaeuft(true)
-    await supabase.auth.signOut()
-    // Nach dem Abmelden zeigt die App von selbst wieder die Anmeldung.
+    // Nur dieses Gerät abmelden, nicht auch die anderen. Danach zeigt die App von selbst wieder die Anmeldung.
+    const { error } = await supabase.auth.signOut({ scope: 'local' })
+    setLaeuft(false)
+    if (error) zeige(`Nicht abgemeldet – ${fehlerText(error)}`, { fehler: true })
   }
 
   return (
@@ -54,6 +62,8 @@ export default function Menue({ email }: { email: string }) {
         </li>
       </ul>
 
+      <AufDemGeraet />
+
       <section className="card">
         <h2>Anmeldung</h2>
         <p>Angemeldet als {email}</p>
@@ -65,5 +75,50 @@ export default function Menue({ email }: { email: string }) {
 
       <p className="note">Stand der App: {__STAND__}</p>
     </>
+  )
+}
+
+/** Eine PDF ist im Mittel rund 160 KB groß */
+const mb = (n: number) => Math.max(1, Math.round(n * 0.16))
+
+/** Was ohne Verbindung da ist: Stand der Daten und die Noten */
+function AufDemGeraet() {
+  const daten = useDaten()
+  const noten = useNoten()
+  const [laeuft, setLaeuft] = useState(false)
+  const mitNoten = daten.liederListe.filter((l) => l.noten_pfad)
+  const da = mitNoten.filter((l) => noten.aufGeraet.has(l.noten_pfad!)).length
+
+  async function laden() {
+    setLaeuft(true)
+    await daten.neuLaden()
+    setLaeuft(false)
+  }
+
+  return (
+    <section className="card">
+      <h2>Auf diesem Gerät</h2>
+      <p>
+        {daten.geladenUm ? `Daten von ${zeitpunkt(daten.geladenUm)}` : 'Noch keine Daten geladen'}
+        {daten.offline && ' – zurzeit ohne Verbindung'}
+      </p>
+      <button className="textbtn" type="button" onClick={laden} disabled={laeuft}>
+        <Neu />
+        {laeuft ? 'Lädt …' : 'Jetzt neu laden'}
+      </button>
+      <label className="schalter">
+        <input type="checkbox" checked={noten.alle} onChange={(e) => noten.setAlle(e.target.checked)} />
+        <span className="main">
+          <span className="t">Alle Noten auf diesem Gerät</span>
+          <span className="d">
+            {da} von {mitNoten.length} da
+            {noten.laeuft ? ' – lädt …' : !noten.alle && da < mitNoten.length ? ` – alle brauchen etwa ${mb(mitNoten.length)} MB` : ''}
+          </span>
+        </span>
+      </label>
+      {noten.alle && noten.laeuft && <progress max={mitNoten.length} value={da} aria-label="Noten laden" />}
+      {noten.fehler && <p className="note status-fehler">Noten nicht vollständig geladen – {noten.fehler}</p>}
+      <p className="note">Die Noten dieser und der nächsten Woche lädt die App von selbst. Sie gehen dann auch ohne Verbindung auf.</p>
+    </section>
   )
 }

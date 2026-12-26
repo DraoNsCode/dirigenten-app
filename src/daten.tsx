@@ -1,15 +1,33 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { supabase } from './supabase'
+import { anmeldungAbgelaufen, supabase } from './supabase'
 import type { Zeile } from './datenbank.types'
-import { ereignisId, ereignisseDerWoche, heute, montagVon, terminKurz, type Ereignis } from './kalender'
+import {
+  findeEintrag,
+  mitEintraegen,
+  naechstePosition,
+  ohneEintraege,
+  proTermin,
+  termineZurueck,
+  verschoben,
+  type Eintrag,
+} from './eintraege'
+import { fehlerText, istDoppelt, istNetzfehler, istWeg, OhneSitzung } from './fehler'
+import { lies, schreib } from './geraet'
+import { ereignisseDerWoche, heute, iso, montagVon, terminKurz, type Ereignis } from './kalender'
+import { kennung, nachKennung, type Lied } from './lied'
 import { useMeldung } from './meldung'
+import { statistikVon, type Statistik } from './statistik'
+import { useTag } from './tag'
 
-export type Lied = Zeile<'lieder'>
+export * from './lied'
+
 export type Thema = Zeile<'kategorien'>
 export type Person = Zeile<'dirigenten'>
-export type Eintrag = Pick<Zeile<'eintraege'>, 'datum' | 'termin' | 'lied_id' | 'erstellt_am' | 'reihenfolge'>
+export type Hinweis = Zeile<'hinweise'>
+export type HinweisArt = 'notiz' | 'problem' | 'uebeansatz'
 
 export type LiedAenderung = Partial<Pick<Lied, 'status' | 'dirigent_id' | 'klavierspieler_id'>>
+export type HinweisAenderung = Partial<Pick<Hinweis, 'art' | 'text' | 'geschlossen'>>
 
 /** Angaben für ein neues Lied außerhalb des Liederbuchs; Kürzel (ZD/ZR) und Nummer vergibt die Datenbank */
 export type NeuesLied = Pick<Lied, 'titel' | 'kategorie_id' | 'schwierigkeit' | 'status' | 'dirigent_id' | 'klavierspieler_id'> & {
@@ -27,17 +45,28 @@ export function notenPruefen(datei: File): string | null {
   return null
 }
 
-type Stand = { art: 'laedt' } | { art: 'bereit' } | { art: 'fehler'; text: string }
-
-type Statistik = {
-  /** wie oft im laufenden Kalenderjahr in Gottesdiensten eingetragen */
-  anzahlJahr: Map<number, number>
-  /** letztes Datum (JJJJ-MM-TT) eines Gottesdienstes mit diesem Lied */
-  zuletzt: Map<number, string>
+/** Alles, was die App aus der Datenbank braucht. Es ist klein genug, um es immer ganz zu laden. */
+type Bestand = {
+  lieder: Lied[]
+  themen: Thema[]
+  dirigenten: Person[]
+  klavierspieler: Person[]
+  eintraege: Eintrag[]
+  hinweise: Hinweis[]
 }
+const LEER: Bestand = { lieder: [], themen: [], dirigenten: [], klavierspieler: [], eintraege: [], hinweise: [] }
+
+/** Abzug des Bestands auf dem Gerät. Ändert sich sein Aufbau, die Fassung erhöhen – ein alter Abzug wird dann übergangen. */
+type Abzug = { fassung: 1; um: number; bestand: Bestand }
+
+type Stand = { art: 'laedt' } | { art: 'bereit' } | { art: 'fehler'; text: string }
 
 type DatenKontext = {
   stand: Stand
+  /** Das letzte Laden oder Speichern scheiterte an der Verbindung: gezeigt wird der Stand vom Gerät */
+  offline: boolean
+  /** Zeitpunkt des letzten vollständigen Ladens (ms), null = noch nie */
+  geladenUm: number | null
   lieder: Map<number, Lied>
   liederListe: Lied[]
   /** Themen (in der Datenbank: kategorien), in Anzeigereihenfolge */
@@ -48,11 +77,16 @@ type DatenKontext = {
   proEreignis: Map<string, number[]>
   /** Ereignis-Kennungen, zu denen es Einträge gibt */
   ereignisIds: string[]
+  /** Hinweise je Lied, neueste zuerst */
+  hinweise: Map<number, Hinweis[]>
   offeneHinweise: Map<number, number>
   statistik: Statistik
   neuLaden: () => Promise<void>
   eintragen: (ev: Ereignis, liedId: number) => Promise<boolean>
-  entfernen: (ev: Ereignis, liedId: number) => Promise<boolean>
+  /** Entfernt das Lied und gibt den alten Eintrag zurück (für „Rückgängig“), oder null, wenn es nicht ging */
+  entfernen: (ev: Ereignis, liedId: number) => Promise<Eintrag | null>
+  /** Einen entfernten Eintrag an seine alte Stelle zurücksetzen */
+  wiederherstellen: (eintrag: Eintrag) => Promise<boolean>
   uebernehmen: (ev: Ereignis, liedIds: number[]) => Promise<number>
   /** Lied innerhalb eines Termins umsortieren oder in einen anderen Termin derselben Art verschieben;
    *  reihenfolge = alle Lieder des Zieltermins in der neuen Reihenfolge */
@@ -61,8 +95,8 @@ type DatenKontext = {
   schonInDerWoche: (ev: Ereignis, liedId: number) => Ereignis | undefined
   /** In der App änderbare Angaben eines Liedes: Status, Dirigent, Klavierspieler */
   aendereLied: (liedId: number, aenderung: LiedAenderung) => Promise<boolean>
-  /** Anzahl offener Hinweise eines Liedes nach Änderungen auf der Lied-Seite */
-  setzeOffeneHinweise: (liedId: number, anzahl: number) => void
+  hinweisAnlegen: (liedId: number, art: HinweisArt, text: string) => Promise<boolean>
+  hinweisAendern: (id: number, aenderung: HinweisAenderung) => Promise<boolean>
   /** Lied außerhalb des Liederbuchs anlegen; gibt das neue Lied zurück oder null */
   liedAnlegen: (neu: NeuesLied) => Promise<Lied | null>
   /** Noten eines Zettel-Liedes hochladen, ersetzen (datei) oder entfernen (null); gibt einen Fehlertext oder null zurück */
@@ -80,6 +114,9 @@ export function useDaten() {
 }
 
 const SEITE = 1000 // Supabase liefert höchstens 1000 Zeilen je Anfrage
+const NEU_NACH_MS = 20_000 // beim Zurückkehren in die App
+const GEDULD_MS = 5_000 // danach gilt die Verbindung als fehlend, auch wenn die Anfrage noch läuft
+const NEU_ALLE_MS = 120_000 // solange sie offen im Bild ist (Änderungen der anderen Dirigenten)
 
 async function alleEintraege(): Promise<Eintrag[]> {
   const r: Eintrag[] = []
@@ -96,76 +133,173 @@ async function alleEintraege(): Promise<Eintrag[]> {
   }
 }
 
-const istDoppelt = (e: { code?: string } | null) => e?.code === '23505'
+async function bestandLaden(): Promise<Bestand> {
+  if (navigator.onLine === false) throw new OhneSitzung()
+  // Ohne gültige Sitzung fragt Supabase als „nicht angemeldet“ und bekommt leere Listen statt eines Fehlers.
+  // Die dürfen den Stand auf dem Gerät nie überschreiben.
+  const { data: s } = await supabase.auth.getSession()
+  if (!s.session) throw new OhneSitzung()
+  const [l, e, h, k, d, kl] = await Promise.all([
+    supabase.from('lieder').select('*').order('kuerzel').order('nummer'),
+    alleEintraege(),
+    supabase.from('hinweise').select('*').order('datum', { ascending: false }).order('id', { ascending: false }),
+    supabase.from('kategorien').select('*').order('reihenfolge'),
+    supabase.from('dirigenten').select('*').order('reihenfolge'),
+    supabase.from('klavierspieler').select('*').order('reihenfolge'),
+  ])
+  for (const r of [l, h, k, d, kl]) if (r.error) throw r.error
+  return {
+    lieder: l.data ?? [],
+    themen: k.data ?? [],
+    dirigenten: d.data ?? [],
+    klavierspieler: kl.data ?? [],
+    eintraege: e,
+    hinweise: h.data ?? [],
+  }
+}
 
 export function DatenProvider({ children }: { children: ReactNode }) {
   const zeige = useMeldung()
+  const tag = useTag()
   const [stand, setStand] = useState<Stand>({ art: 'laedt' })
-  const [liederListe, setLiederListe] = useState<Lied[]>([])
-  const [themen, setThemen] = useState<Thema[]>([])
-  const [dirigenten, setDirigenten] = useState<Person[]>([])
-  const [klavierspieler, setKlavierspieler] = useState<Person[]>([])
-  const [eintraege, setEintraege] = useState<Eintrag[]>([])
-  const [offeneHinweise, setOffeneHinweise] = useState<Map<number, number>>(new Map())
+  const [bestand, setBestand] = useState<Bestand>(LEER)
+  const [offline, setOffline] = useState(false)
+  const [geladenUm, setGeladenUm] = useState<number | null>(null)
+  const { lieder: liederListe, themen, dirigenten, klavierspieler, eintraege } = bestand
+
   const zuletztGeladen = useRef(0)
+  const laedt = useRef<Promise<void> | null>(null)
+  /** Laufende Schreibvorgänge und eine Nummer, die sich mit jedem Beginn und Ende ändert */
+  const schreibt = useRef({ offen: 0, nr: 0 })
 
-  const neuLaden = useCallback(async () => {
+  const setEintraege = useCallback((f: (alt: Eintrag[]) => Eintrag[]) => setBestand((b) => ({ ...b, eintraege: f(b.eintraege) })), [])
+  const setLieder = useCallback((f: (alt: Lied[]) => Lied[]) => setBestand((b) => ({ ...b, lieder: f(b.lieder) })), [])
+  const setHinweise = useCallback((f: (alt: Hinweis[]) => Hinweis[]) => setBestand((b) => ({ ...b, hinweise: f(b.hinweise) })), [])
+
+  // ---------- Laden ----------
+
+  const ladeAlles = useCallback(async () => {
+    // Supabase versucht bis zu einer halben Minute, eine abgelaufene Anmeldung zu erneuern. So lange soll niemand
+    // glauben, der gezeigte Stand sei aktuell.
+    const geduld = window.setTimeout(() => setOffline(true), GEDULD_MS)
     try {
-      const [l, e, h, k, d, kl] = await Promise.all([
-        supabase.from('lieder').select('*').order('kuerzel').order('nummer'),
-        alleEintraege(),
-        supabase.from('hinweise').select('lied_id').eq('geschlossen', false),
-        supabase.from('kategorien').select('*').order('reihenfolge'),
-        supabase.from('dirigenten').select('*').order('reihenfolge'),
-        supabase.from('klavierspieler').select('*').order('reihenfolge'),
-      ])
-      for (const r of [l, h, k, d, kl]) if (r.error) throw r.error
-      const zaehler = new Map<number, number>()
-      for (const x of h.data ?? []) zaehler.set(x.lied_id, (zaehler.get(x.lied_id) ?? 0) + 1)
-      setLiederListe(l.data ?? [])
-      setThemen(k.data ?? [])
-      setDirigenten(d.data ?? [])
-      setKlavierspieler(kl.data ?? [])
-      setEintraege(e)
-      setOffeneHinweise(zaehler)
-      setStand({ art: 'bereit' })
-      zuletztGeladen.current = Date.now()
+      // Wurde während des Ladens gespeichert, kann das Geladene älter sein als das Gezeigte: noch einmal laden
+      for (let versuch = 0; ; versuch++) {
+        const nr = schreibt.current.nr
+        const neu = await bestandLaden()
+        if (nr !== schreibt.current.nr || schreibt.current.offen > 0) {
+          if (versuch >= 4) {
+            setOffline(false) // geantwortet hat die Datenbank ja
+            break
+          }
+          await new Promise((r) => setTimeout(r, 600))
+          continue
+        }
+        setBestand(neu)
+        setStand({ art: 'bereit' })
+        setOffline(false)
+        zuletztGeladen.current = Date.now()
+        setGeladenUm(zuletztGeladen.current)
+        break
+      }
     } catch (err) {
-      const text = err instanceof Error ? err.message : (err as { message?: string })?.message ?? String(err)
-      setStand((s) => (s.art === 'bereit' ? s : { art: 'fehler', text }))
-      if (zuletztGeladen.current) zeige('Aktualisieren fehlgeschlagen – keine Verbindung?')
+      setOffline(istNetzfehler(err))
+      setStand((s) => (s.art === 'bereit' ? s : { art: 'fehler', text: fehlerText(err) }))
+    } finally {
+      window.clearTimeout(geduld)
     }
-  }, [zeige])
+  }, [])
 
-  // Beim Start laden; beim Zurückkehren in die App neu laden (Änderungen des anderen Dirigenten)
+  /** Alles neu laden; läuft es schon, wird darauf gewartet */
+  const neuLaden = useCallback(() => {
+    laedt.current ??= ladeAlles().finally(() => (laedt.current = null))
+    return laedt.current
+  }, [ladeAlles])
+
   useEffect(() => {
+    // Zuerst der letzte Stand vom Gerät (sofort, auch ohne Verbindung), dann der aktuelle aus der Datenbank
+    let aktiv = true
+    lies<Abzug>('daten', 'bestand').then((a) => {
+      if (!aktiv || zuletztGeladen.current || a?.fassung !== 1) return
+      setBestand(a.bestand)
+      setGeladenUm(a.um)
+      setStand({ art: 'bereit' })
+    })
     neuLaden()
-    const sichtbar = () => {
-      if (document.visibilityState === 'visible' && Date.now() - zuletztGeladen.current > 20_000) neuLaden()
+
+    const nachladen = (nach: number) => {
+      if (document.visibilityState === 'visible' && Date.now() - zuletztGeladen.current > nach) neuLaden()
     }
+    const sichtbar = () => nachladen(NEU_NACH_MS)
+    const online = () => nachladen(0)
+    const uhr = window.setInterval(() => nachladen(NEU_ALLE_MS), 30_000)
     document.addEventListener('visibilitychange', sichtbar)
-    return () => document.removeEventListener('visibilitychange', sichtbar)
+    window.addEventListener('online', online)
+    return () => {
+      aktiv = false
+      window.clearInterval(uhr)
+      document.removeEventListener('visibilitychange', sichtbar)
+      window.removeEventListener('online', online)
+    }
   }, [neuLaden])
 
+  // Jeden Stand auf dem Gerät ablegen, kurz verzögert (mehrere Änderungen hintereinander nur einmal)
+  useEffect(() => {
+    if (stand.art !== 'bereit' || geladenUm === null) return
+    const t = window.setTimeout(() => schreib('daten', 'bestand', { fassung: 1, um: geladenUm, bestand } satisfies Abzug), 400)
+    return () => window.clearTimeout(t)
+  }, [bestand, stand.art, geladenUm])
+
+  // ---------- Speichern ----------
+
+  const offlineRef = useRef(offline)
+  offlineRef.current = offline
+
+  /** Schreibvorgang anmelden, damit ein gleichzeitiges Laden ihn nicht überschreibt */
+  const speichern = useCallback(async <T extends { error: unknown }>(f: () => PromiseLike<T>): Promise<T | { data: null; error: OhneSitzung }> => {
+    // Steht fest, dass es nicht gehen kann, das sofort sagen, statt die Änderung eine halbe Minute lang zu zeigen
+    if (navigator.onLine === false || (offlineRef.current && anmeldungAbgelaufen())) {
+      void neuLaden()
+      return { data: null, error: new OhneSitzung() }
+    }
+    schreibt.current.offen++
+    schreibt.current.nr++
+    try {
+      return await f()
+    } finally {
+      schreibt.current.offen--
+      schreibt.current.nr++
+    }
+  }, [neuLaden])
+
+  /** „Nicht gespeichert – keine Verbindung“ */
+  const melde = useCallback(
+    (was: string, fehler: unknown) => {
+      if (istNetzfehler(fehler)) setOffline(true)
+      zeige(`${was} – ${fehlerText(fehler)}`, { fehler: true })
+    },
+    [zeige],
+  )
+
+  // ---------- Abgeleitetes ----------
+
   const lieder = useMemo(() => new Map(liederListe.map((l) => [l.id, l])), [liederListe])
-
-  const proEreignis = useMemo(() => {
-    const gruppen = new Map<string, Eintrag[]>()
-    for (const e of eintraege) {
-      const id = ereignisId(e.datum, e.termin)
-      const liste = gruppen.get(id)
-      if (liste) liste.push(e)
-      else gruppen.set(id, [e])
-    }
-    const m = new Map<string, number[]>()
-    for (const [id, liste] of gruppen) {
-      liste.sort((a, b) => a.reihenfolge - b.reihenfolge || a.erstellt_am.localeCompare(b.erstellt_am))
-      m.set(id, liste.map((e) => e.lied_id))
-    }
+  const proEreignis = useMemo(() => proTermin(eintraege), [eintraege])
+  const ereignisIds = useMemo(() => Array.from(proEreignis.keys()), [proEreignis])
+  // `tag` gehört dazu: Um Mitternacht wird aus „geplant“ „gesungen“
+  const statistik = useMemo<Statistik>(() => statistikVon(eintraege, heute()), [eintraege, tag])
+  const hinweise = useMemo(() => {
+    const m = new Map<number, Hinweis[]>()
+    for (const h of bestand.hinweise) m.set(h.lied_id, [...(m.get(h.lied_id) ?? []), h])
     return m
-  }, [eintraege])
+  }, [bestand.hinweise])
+  const offeneHinweise = useMemo(() => {
+    const m = new Map<number, number>()
+    for (const h of bestand.hinweise) if (!h.geschlossen) m.set(h.lied_id, (m.get(h.lied_id) ?? 0) + 1)
+    return m
+  }, [bestand.hinweise])
 
-  // Ein Lied steht in einer Woche höchstens in einem Gottesdienst (Daniel, 16.11.2026)
+  // Ein Lied steht in einer Woche höchstens in einem Gottesdienst
   const schonInDerWoche = useCallback(
     (ev: Ereignis, liedId: number) =>
       ev.art !== 'gd'
@@ -176,24 +310,22 @@ export function DatenProvider({ children }: { children: ReactNode }) {
     [proEreignis],
   )
 
-  /** Nächste freie Position in einem Termin */
-  const naechstePosition = (ev: Ereignis) =>
-    eintraege.reduce((max, e) => (e.datum === ev.iso && e.termin === ev.termin ? Math.max(max, e.reihenfolge + 1) : max), 0)
+  // ---------- Einträge ----------
 
-  const ereignisIds = useMemo(() => Array.from(proEreignis.keys()), [proEreignis])
-
-  const statistik = useMemo<Statistik>(() => {
-    const jahr = String(heute().getFullYear())
-    const anzahlJahr = new Map<number, number>()
-    const zuletzt = new Map<number, string>()
-    for (const e of eintraege) {
-      if (e.termin === 'pr') continue
-      if (e.datum.startsWith(jahr)) anzahlJahr.set(e.lied_id, (anzahlJahr.get(e.lied_id) ?? 0) + 1)
-      const z = zuletzt.get(e.lied_id)
-      if (!z || e.datum > z) zuletzt.set(e.lied_id, e.datum)
-    }
-    return { anzahlJahr, zuletzt }
-  }, [eintraege])
+  const wiederherstellen = useCallback(
+    async (neu: Eintrag) => {
+      const { datum, termin, lied_id, reihenfolge } = neu
+      setEintraege((alt) => mitEintraegen(alt, [neu]))
+      const { error } = await speichern(() => supabase.from('eintraege').insert({ datum, termin, lied_id, reihenfolge }))
+      if (error && !istDoppelt(error)) {
+        setEintraege((alt) => ohneEintraege(alt, { iso: datum, termin }, [lied_id]))
+        melde('Nicht gespeichert', error)
+        return false
+      }
+      return true
+    },
+    [setEintraege, speichern, melde],
+  )
 
   const eintragen = useCallback(
     async (ev: Ereignis, liedId: number) => {
@@ -204,38 +336,33 @@ export function DatenProvider({ children }: { children: ReactNode }) {
         zeige(`${l ? kennung(l) : 'Lied'} ist schon ${terminKurz(belegt)} eingetragen`)
         return false
       }
-      const reihenfolge = naechstePosition(ev)
-      const neu: Eintrag = { datum: ev.iso, termin: ev.termin, lied_id: liedId, erstellt_am: new Date().toISOString(), reihenfolge }
-      setEintraege((alt) => [...alt, neu])
-      const { error } = await supabase.from('eintraege').insert({ datum: ev.iso, termin: ev.termin, lied_id: liedId, reihenfolge })
-      if (error && !istDoppelt(error)) {
-        setEintraege((alt) => alt.filter((x) => x !== neu))
-        zeige('Nicht gespeichert – keine Verbindung?')
-        return false
-      }
-      return true
+      return wiederherstellen({
+        datum: ev.iso,
+        termin: ev.termin,
+        lied_id: liedId,
+        erstellt_am: new Date().toISOString(),
+        reihenfolge: naechstePosition(eintraege, ev),
+      })
     },
-    [proEreignis, schonInDerWoche, lieder, eintraege, zeige],
+    [proEreignis, schonInDerWoche, lieder, eintraege, zeige, wiederherstellen],
   )
 
   const entfernen = useCallback(
     async (ev: Ereignis, liedId: number) => {
-      const vorher = eintraege
-      setEintraege((alt) => alt.filter((x) => !(x.datum === ev.iso && x.termin === ev.termin && x.lied_id === liedId)))
-      const { error } = await supabase
-        .from('eintraege')
-        .delete()
-        .eq('datum', ev.iso)
-        .eq('termin', ev.termin)
-        .eq('lied_id', liedId)
+      const alter = findeEintrag(eintraege, ev, liedId)
+      if (!alter) return null
+      setEintraege((alt) => ohneEintraege(alt, ev, [liedId]))
+      const { error } = await speichern(() =>
+        supabase.from('eintraege').delete().eq('datum', ev.iso).eq('termin', ev.termin).eq('lied_id', liedId),
+      )
       if (error) {
-        setEintraege(vorher)
-        zeige('Nicht entfernt – keine Verbindung?')
-        return false
+        setEintraege((alt) => mitEintraegen(alt, [alter]))
+        melde('Nicht entfernt', error)
+        return null
       }
-      return true
+      return alter
     },
-    [eintraege, zeige],
+    [eintraege, setEintraege, speichern, melde],
   )
 
   const uebernehmen = useCallback(
@@ -244,159 +371,173 @@ export function DatenProvider({ children }: { children: ReactNode }) {
       const offen = liedIds.filter((id) => !schon.has(id) && !schonInDerWoche(ev, id))
       if (!offen.length) return 0
       const jetzt = Date.now()
-      const ab = naechstePosition(ev)
-      const neu: Eintrag[] = offen.map((id, i) => ({
-        datum: ev.iso,
-        termin: ev.termin,
-        lied_id: id,
-        erstellt_am: new Date(jetzt + i).toISOString(),
-        reihenfolge: ab + i,
-      }))
-      setEintraege((alt) => [...alt, ...neu])
+      const ab = naechstePosition(eintraege, ev)
       const zeilen = offen.map((id, i) => ({ datum: ev.iso, termin: ev.termin, lied_id: id, reihenfolge: ab + i }))
-      let { error } = await supabase.from('eintraege').insert(zeilen)
-      if (istDoppelt(error)) {
-        // Der andere Dirigent hat inzwischen etwas eingetragen: einzeln versuchen
-        error = null
+      setEintraege((alt) => mitEintraegen(alt, zeilen.map((z, i) => ({ ...z, erstellt_am: new Date(jetzt + i).toISOString() }))))
+      const gespeichert: number[] = []
+      const { error: fehler } = await speichern(async () => {
+        const { error } = await supabase.from('eintraege').insert(zeilen)
+        if (!error) gespeichert.push(...offen)
+        if (!error || !istDoppelt(error)) return { error }
+        // Ein anderer Dirigent hat inzwischen etwas davon eingetragen: einzeln versuchen
+        let letzter: typeof error | null = null
         for (const z of zeilen) {
           const r = await supabase.from('eintraege').insert(z)
-          if (r.error && !istDoppelt(r.error)) error = r.error
+          if (r.error && !istDoppelt(r.error)) letzter = r.error
+          else gespeichert.push(z.lied_id)
         }
+        return { error: letzter }
+      })
+      if (fehler) {
+        setEintraege((alt) => ohneEintraege(alt, ev, offen.filter((id) => !gespeichert.includes(id))))
+        melde(gespeichert.length ? 'Nicht alles übernommen' : 'Nicht übernommen', fehler)
       }
-      if (error) {
-        setEintraege((alt) => alt.filter((x) => !neu.includes(x)))
-        zeige('Nicht übernommen – keine Verbindung?')
-        return 0
-      }
-      return offen.length
+      return gespeichert.length
     },
-    [proEreignis, schonInDerWoche, eintraege, zeige],
+    [proEreignis, schonInDerWoche, eintraege, setEintraege, speichern, melde],
   )
 
   const ablegen = useCallback(
     async (liedId: number, von: Ereignis, nach: Ereignis, reihenfolge: number[]) => {
       const vorher = eintraege
-      const position = new Map(reihenfolge.map((id, i) => [id, i]))
-      setEintraege((alt) =>
-        alt.map((e) => {
-          let x = e
-          if (e.datum === von.iso && e.termin === von.termin && e.lied_id === liedId)
-            x = { ...x, datum: nach.iso, termin: nach.termin }
-          if (x.datum === nach.iso && x.termin === nach.termin)
-            x = { ...x, reihenfolge: position.get(x.lied_id) ?? reihenfolge.length + x.reihenfolge }
-          return x
+      setEintraege((alt) => verschoben(alt, liedId, von, nach, reihenfolge))
+      const { error } = await speichern(() =>
+        supabase.rpc('eintrag_ablegen', {
+          lied: liedId,
+          von_datum: von.iso,
+          von_termin: von.termin,
+          nach_datum: nach.iso,
+          nach_termin: nach.termin,
+          lieder: reihenfolge,
         }),
       )
-      const { error } = await supabase.rpc('eintrag_ablegen', {
-        lied: liedId,
-        von_datum: von.iso,
-        von_termin: von.termin,
-        nach_datum: nach.iso,
-        nach_termin: nach.termin,
-        lieder: reihenfolge,
-      })
-      if (error) {
-        setEintraege(vorher)
-        if (error.code === 'P0002' || istDoppelt(error)) {
-          // Der andere Dirigent hat inzwischen etwas geändert
-          zeige('Inzwischen geändert – Wochenplan neu geladen')
-          neuLaden()
-        } else zeige('Nicht gespeichert – keine Verbindung?')
-        return false
-      }
-      return true
+      if (!error) return true
+      setEintraege((alt) => termineZurueck(alt, vorher, [von, nach]))
+      if (istWeg(error) || istDoppelt(error)) {
+        // Ein anderer Dirigent hat inzwischen etwas geändert
+        zeige('Inzwischen geändert – Wochenplan neu geladen')
+        neuLaden()
+      } else melde('Nicht verschoben', error)
+      return false
     },
-    [eintraege, zeige, neuLaden],
+    [eintraege, setEintraege, speichern, melde, zeige, neuLaden],
   )
+
+  // ---------- Lieder ----------
 
   const aendereLied = useCallback(
     async (liedId: number, aenderung: LiedAenderung) => {
-      const vorher = liederListe.find((l) => l.id === liedId)
-      const setze = (teil: LiedAenderung) =>
-        setLiederListe((alt) => alt.map((l) => (l.id === liedId ? { ...l, ...teil } : l)))
+      const vorher = lieder.get(liedId)
+      const setze = (teil: LiedAenderung) => setLieder((alt) => alt.map((l) => (l.id === liedId ? { ...l, ...teil } : l)))
       setze(aenderung)
-      const { error } = await supabase.from('lieder').update(aenderung).eq('id', liedId)
+      const { error } = await speichern(() => supabase.from('lieder').update(aenderung).eq('id', liedId))
       if (error) {
-        if (vorher) setze({ status: vorher.status, dirigent_id: vorher.dirigent_id, klavierspieler_id: vorher.klavierspieler_id })
-        zeige('Nicht gespeichert – keine Verbindung?')
+        // Nur die Angaben zurücknehmen, die hier geändert wurden
+        if (vorher) setze(Object.fromEntries(Object.keys(aenderung).map((k) => [k, vorher[k as keyof LiedAenderung]])))
+        melde('Nicht gespeichert', error)
         return false
       }
       return true
     },
-    [liederListe, zeige],
+    [lieder, setLieder, speichern, melde],
   )
-
-  const setzeOffeneHinweise = useCallback((liedId: number, anzahl: number) => {
-    setOffeneHinweise((alt) => {
-      const neu = new Map(alt)
-      if (anzahl > 0) neu.set(liedId, anzahl)
-      else neu.delete(liedId)
-      return neu
-    })
-  }, [])
 
   const liedAnlegen = useCallback(
     async (neu: NeuesLied) => {
-      const { data, error } = await supabase.from('lieder').insert(neu).select().single()
+      const { data, error } = await speichern(() => supabase.from('lieder').insert(neu).select().single())
       if (error || !data) {
-        zeige('Nicht angelegt – keine Verbindung?')
+        melde('Nicht angelegt', error)
         return null
       }
-      setLiederListe((alt) => [...alt, data].sort(nachKennung))
+      setLieder((alt) => [...alt, data].sort(nachKennung))
       return data
     },
-    [zeige],
+    [setLieder, speichern, melde],
   )
 
-  const notenSetzen = useCallback(async (lied: Lied, datei: File | null) => {
-    const speicher = supabase.storage.from('noten')
-    const alt = lied.noten_pfad
-    let pfad: string | null = null
-    if (datei) {
-      const problem = notenPruefen(datei)
-      if (problem) return problem
-      // Eindeutiger Dateiname je Hochladen, z. B. zettel/ZD003-1731250000000.pdf
-      pfad = `zettel/${lied.kuerzel}${String(lied.nummer).padStart(3, '0')}-${Date.now()}.pdf`
-      const hoch = await speicher.upload(pfad, datei, { contentType: 'application/pdf', upsert: false })
-      if (hoch.error) return 'Noten nicht hochgeladen – keine Verbindung?'
-    }
-    const { error } = await supabase.from('lieder').update({ noten_pfad: pfad }).eq('id', lied.id)
-    if (error) {
-      if (pfad) speicher.remove([pfad])
-      return 'Nicht gespeichert – keine Verbindung?'
-    }
-    setLiederListe((liste) => liste.map((l) => (l.id === lied.id ? { ...l, noten_pfad: pfad } : l)))
-    // Die alte Datei wird nicht mehr gebraucht
-    if (alt?.startsWith('zettel/')) speicher.remove([alt])
-    return null
-  }, [])
+  const notenSetzen = useCallback(
+    async (lied: Lied, datei: File | null) => {
+      const speicher = supabase.storage.from('noten')
+      const alt = lied.noten_pfad
+      let pfad: string | null = null
+      if (datei) {
+        const problem = notenPruefen(datei)
+        if (problem) return problem
+        // Eindeutiger Dateiname je Hochladen, z. B. zettel/ZD003-1731250000000.pdf
+        pfad = `zettel/${lied.kuerzel}${String(lied.nummer).padStart(3, '0')}-${Date.now()}.pdf`
+        const hoch = await speicher.upload(pfad, datei, { contentType: 'application/pdf', upsert: false })
+        if (hoch.error) return `Noten nicht hochgeladen – ${fehlerText(hoch.error)}.`
+      }
+      const { error } = await speichern(() => supabase.from('lieder').update({ noten_pfad: pfad }).eq('id', lied.id))
+      if (error) {
+        if (pfad) speicher.remove([pfad])
+        return `Nicht gespeichert – ${fehlerText(error)}.`
+      }
+      setLieder((liste) => liste.map((l) => (l.id === lied.id ? { ...l, noten_pfad: pfad } : l)))
+      // Die alte Datei wird nicht mehr gebraucht
+      if (alt?.startsWith('zettel/')) speicher.remove([alt])
+      return null
+    },
+    [setLieder, speichern],
+  )
 
   const liedLoeschen = useCallback(
     async (liedId: number, davor?: () => void) => {
-      const { data, error } = await supabase.rpc('lied_loeschen', { lied: liedId })
+      const { data, error } = await speichern(() => supabase.rpc('lied_loeschen', { lied: liedId }))
       if (error) {
-        if (error.code === 'P0002') {
-          zeige('Lied nicht gefunden – schon gelöscht?')
+        if (istWeg(error)) {
+          zeige('Lied nicht gefunden – schon gelöscht?', { fehler: true })
           neuLaden()
-        } else zeige('Nicht gelöscht – keine Verbindung?')
+        } else melde('Nicht gelöscht', error)
         return false
       }
       davor?.()
-      setLiederListe((alt) => alt.filter((l) => l.id !== liedId))
-      setEintraege((alt) => alt.filter((e) => e.lied_id !== liedId))
-      setOffeneHinweise((alt) => {
-        const neu = new Map(alt)
-        neu.delete(liedId)
-        return neu
-      })
+      setBestand((b) => ({
+        ...b,
+        lieder: b.lieder.filter((l) => l.id !== liedId),
+        eintraege: b.eintraege.filter((e) => e.lied_id !== liedId),
+        hinweise: b.hinweise.filter((h) => h.lied_id !== liedId),
+      }))
       if (data?.startsWith('zettel/')) supabase.storage.from('noten').remove([data])
       return true
     },
-    [zeige, neuLaden],
+    [speichern, zeige, melde, neuLaden],
+  )
+
+  // ---------- Hinweise ----------
+
+  const hinweisAnlegen = useCallback(
+    async (liedId: number, art: HinweisArt, text: string) => {
+      const { data, error } = await speichern(() =>
+        supabase.from('hinweise').insert({ lied_id: liedId, art, text, datum: iso(heute()) }).select().single(),
+      )
+      if (error || !data) {
+        melde('Nicht gespeichert', error)
+        return false
+      }
+      setHinweise((alt) => [data, ...alt])
+      return true
+    },
+    [setHinweise, speichern, melde],
+  )
+
+  const hinweisAendern = useCallback(
+    async (id: number, aenderung: HinweisAenderung) => {
+      const { error } = await speichern(() => supabase.from('hinweise').update(aenderung).eq('id', id))
+      if (error) {
+        melde('Nicht gespeichert', error)
+        return false
+      }
+      setHinweise((alt) => alt.map((h) => (h.id === id ? { ...h, ...aenderung } : h)))
+      return true
+    },
+    [setHinweise, speichern, melde],
   )
 
   const wert: DatenKontext = {
     stand,
+    offline,
+    geladenUm,
     lieder,
     liederListe,
     themen,
@@ -404,44 +545,24 @@ export function DatenProvider({ children }: { children: ReactNode }) {
     klavierspieler,
     proEreignis,
     ereignisIds,
+    hinweise,
     offeneHinweise,
     statistik,
     neuLaden,
     eintragen,
     entfernen,
+    wiederherstellen,
     uebernehmen,
     ablegen,
     schonInDerWoche,
     aendereLied,
-    setzeOffeneHinweise,
+    hinweisAnlegen,
+    hinweisAendern,
     liedAnlegen,
     notenSetzen,
     liedLoeschen,
   }
   return <Kontext.Provider value={wert}>{children}</Kontext.Provider>
-}
-
-// ---------- Hilfen für die Anzeige ----------
-
-export const kennung = (l: Pick<Lied, 'kuerzel' | 'nummer'>) => `${l.kuerzel} ${l.nummer}`
-
-export const STATUS_TEXT: Record<string, string> = {
-  unbekannt: 'unbekannt',
-  in_arbeit: 'in Arbeit',
-  erlernt: 'erlernt',
-}
-
-/** Reihenfolge für Sortierungen: erlernt vor in Arbeit vor unbekannt */
-export const STATUS_RANG: Record<string, number> = { erlernt: 0, in_arbeit: 1, unbekannt: 2 }
-
-/** Rang bei der Auswahl für einen Gottesdienst (Daniel, 16.11.2026): eintragbar (erlernt, diese Woche
- *  noch in keinem Gottesdienst) → schon in diesem Gottesdienst → in einem anderen Gottesdienst dieser Woche
- *  → in Arbeit → unbekannt */
-export function gottesdienstRang(l: Lied, imTermin: boolean, inDerWoche: boolean) {
-  if (imTermin) return 1
-  if (inDerWoche) return 2
-  if (l.status === 'erlernt') return 0
-  return 2 + (STATUS_RANG[l.status] ?? 8)
 }
 
 /** Lied-IDs aller Gottesdienste in der Woche eines Termins */
@@ -451,38 +572,4 @@ export function liederInGottesdiensten(proEreignis: Map<string, number[]>, ev: E
       .filter((e) => e.art === 'gd')
       .flatMap((e) => proEreignis.get(e.id) ?? []),
   )
-}
-
-/** Nach Kennung sortieren: D, R, dann ZD, ZR (außerhalb des Liederbuchs), jeweils nach Nummer */
-export const nachKennung = (a: Lied, b: Lied) => a.kuerzel.localeCompare(b.kuerzel) || a.nummer - b.nummer
-
-/** Suchtext vereinheitlichen: Kleinbuchstaben, ohne Akzente/Umlautpunkte, ohne Apostrophe */
-export const normal = (s: string) =>
-  s
-    .toLocaleLowerCase('de')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[’'`´]/g, '')
-
-/** Lieder nach Kennung („D 74“, „74“, „r13“, „R“) oder Titel suchen */
-export function sucheLieder(liste: Lied[], eingabe: string, max = Infinity): Lied[] {
-  const q = normal(eingabe.trim())
-  if (!q) return []
-  const kuerzel = new Set(liste.map((l) => normal(l.kuerzel)))
-  const m = q.match(/^([^\d\s]*)\s*(\d*)$/)
-  const istKennung = m && (m[2] !== '' || kuerzel.has(m[1])) && (m[1] === '' || kuerzel.has(m[1]))
-  let r: Lied[]
-  if (istKennung && m) {
-    const k = m[1], n = m[2]
-    r = liste.filter((l) => (!k || normal(l.kuerzel) === k) && (!n || String(l.nummer).startsWith(n)))
-    r.sort(
-      (a, b) =>
-        Number(String(b.nummer) === n) - Number(String(a.nummer) === n) ||
-        a.kuerzel.localeCompare(b.kuerzel) ||
-        a.nummer - b.nummer,
-    )
-  } else {
-    r = liste.filter((l) => normal(l.titel).includes(q))
-  }
-  return r.slice(0, max)
 }

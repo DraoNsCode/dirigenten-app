@@ -11,6 +11,8 @@ export type Ansicht =
   /** Wochenübersicht: Liste der Kalenderwochen (Menü und Symbol im Wochenplan) */
   | { v: 'wochen' }
   | { v: 'lied'; id: number }
+  /** Noten zum Blättern: diese Lieder hintereinander, beginnend beim Lied `start` */
+  | { v: 'noten'; titel: string; lieder: number[]; start?: number }
   | { v: 'neu' }
   // bisherige Übungssammlung (über das Menü)
   | { v: 'uebungen' }

@@ -1,10 +1,11 @@
 import { useRef, type RefObject } from 'react'
 import { Fehlerkarte, HinweisMarke, Kopf } from '../bausteine'
-import { kennung, useDaten } from '../daten'
+import { kennung, useDaten, type Lied } from '../daten'
 import { ereignisseDerWoche, ereignisTitel, heute, montagVon, plusTage, terminKurz, wochenTitel, type Ereignis } from '../kalender'
 import { useMeldung } from '../meldung'
 import { useNav } from '../navigation'
-import { Kreuz, Links, Plus, Rechts, Uebernehmen, Wochen } from '../symbole'
+import { Kreuz, Links, Noten, Plus, Rechts, Teilen, Uebernehmen, Wochen } from '../symbole'
+import { terminText, textTeilen } from '../teilen'
 import { useZiehen, vorschau, type Geist as GeistDaten, type Griff, type Zug } from './ziehen'
 
 // Startseite „Wochenplan“: alle Termine einer Woche in Datumsreihenfolge.
@@ -21,6 +22,10 @@ export default function Woche() {
   const probenLieder = probe ? daten.proEreignis.get(probe.id) ?? [] : []
   const zeige = useMeldung()
 
+  // „Rückgängig“ wird erst Sekunden später angetippt und braucht dann den aktuellen Stand
+  const aktuell = useRef(daten)
+  aktuell.current = daten
+
   const flaeche = useRef<HTMLDivElement>(null)
   const { zug, geist, geistRef, griff, ziehtGerade } = useZiehen<number>(flaeche, absetzen)
 
@@ -29,11 +34,16 @@ export default function Woche() {
     const nach = ereignisse.find((e) => e.id === z.ziel)
     if (!von || !nach) return
     const alt = daten.proEreignis.get(nach.id) ?? []
+    const vorher = daten.proEreignis.get(von.id) ?? []
     const neu = vorschau(z, nach.id, alt)
     if (von.id === nach.id && neu.every((id, i) => id === alt[i])) return
     const ok = await daten.ablegen(z.id, von, nach, neu)
     const l = daten.lieder.get(z.id)
-    if (ok && von.id !== nach.id) zeige(`${l ? kennung(l) : 'Lied'} nach ${terminKurz(nach)} verschoben`)
+    if (ok && von.id !== nach.id) {
+      zeige(`${l ? kennung(l) : 'Lied'} nach ${terminKurz(nach)} verschoben`, {
+        aktion: { text: 'Rückgängig', tun: () => void aktuell.current.ablegen(z.id, nach, von, vorher) },
+      })
+    }
   }
 
   // Wischen wechselt die Woche
@@ -90,7 +100,7 @@ export default function Woche() {
       <p className="note">
         {fingerGeraet()
           ? 'Wischen wechselt die Woche. Lange drücken, um ein Lied zu verschieben.'
-          : 'Lieder lassen sich mit der Maus verschieben.'}
+          : 'Lieder lassen sich mit der Maus verschieben, innerhalb eines Termins auch mit Alt und den Pfeiltasten.'}
       </p>
       {geist && <Geist geist={geist} geistRef={geistRef} />}
     </div>
@@ -131,7 +141,36 @@ function Termin({ ev, probenLieder, zug, griff }: { ev: Ereignis; probenLieder: 
 
   async function entfernen(liedId: number) {
     const l = daten.lieder.get(liedId)
-    if (await daten.entfernen(ev, liedId)) zeige(`${l ? kennung(l) : 'Lied'} entfernt`)
+    const alter = await daten.entfernen(ev, liedId)
+    if (alter) {
+      zeige(`${l ? kennung(l) : 'Lied'} entfernt`, {
+        aktion: { text: 'Rückgängig', tun: () => void daten.wiederherstellen(alter) },
+      })
+    }
+  }
+
+  /** Mit der Tastatur umsortieren: Alt und Pfeil hoch oder runter */
+  async function rueckeMitTaste(e: React.KeyboardEvent, liedId: number) {
+    const schritt = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0
+    if (!e.altKey || !schritt) return
+    e.preventDefault()
+    const stelle = gespeichert.indexOf(liedId) + schritt
+    if (stelle < 0 || stelle >= gespeichert.length) return
+    const neu = gespeichert.filter((id) => id !== liedId)
+    neu.splice(stelle, 0, liedId)
+    const l = daten.lieder.get(liedId)
+    if (await daten.ablegen(liedId, ev, ev, neu)) zeige(`${l ? kennung(l) : 'Lied'} an Stelle ${stelle + 1} von ${neu.length}`)
+  }
+
+  const name = (personen: { id: number; name: string }[], id: number | null) => personen.find((p) => p.id === id)?.name
+  const dirigent = (l: Lied) => name(daten.dirigenten, l.dirigent_id)
+  const klavier = (l: Lied) => name(daten.klavierspieler, l.klavierspieler_id)
+
+  async function teilen() {
+    const lieder = gespeichert.flatMap((id) => daten.lieder.get(id) ?? [])
+    const wie = await textTeilen(terminText(ev, lieder, { dirigent, klavier }))
+    if (wie === 'kopiert') zeige('Liederliste kopiert')
+    if (wie === 'fehler') zeige('Liederliste ließ sich nicht kopieren', { fehler: true })
   }
 
   return (
@@ -154,6 +193,9 @@ function Termin({ ev, probenLieder, zug, griff }: { ev: Ereignis; probenLieder: 
         if (!l) return null
         // Das gezogene Lied kann auch in einem anderen Termin stehen (z. B. Probe und Gottesdienst)
         const platzhalter = zug?.id === id && zug.ziel === ev.id
+        // Wer dirigiert und spielt, ist im Gottesdienst wichtig, in der Probe nicht
+        const wer = istProbe ? '' : [dirigent(l), klavier(l) && `Klavier: ${klavier(l)}`].filter(Boolean).join(' · ')
+        const hinweise = daten.offeneHinweise.get(id) ?? 0
         return (
           <div
             className={'row' + (id === offenesLied ? ' gewaehlt' : '') + (platzhalter ? ' platzhalter' : '')}
@@ -162,11 +204,18 @@ function Termin({ ev, probenLieder, zug, griff }: { ev: Ereignis; probenLieder: 
             {...griff({ id, von: ev.id, art: ev.art, startIndex: gespeichert.indexOf(id) })}
           >
             <span className="num">{kennung(l)}</span>
-            <button className="main" type="button" onClick={() => nav.geh({ v: 'lied', id })}>
+            <button
+              className="main"
+              type="button"
+              aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+              onClick={() => nav.geh({ v: 'lied', id })}
+              onKeyDown={(e) => void rueckeMitTaste(e, id)}
+            >
               <span className="title">{l.titel}</span>
-              {(daten.offeneHinweise.get(id) ?? 0) > 0 && (
+              {(wer || hinweise > 0) && (
                 <span className="meta">
-                  <HinweisMarke n={daten.offeneHinweise.get(id) ?? 0} />
+                  {wer && <span>{wer}</span>}
+                  <HinweisMarke n={hinweise} />
                 </span>
               )}
             </button>
@@ -181,6 +230,23 @@ function Termin({ ev, probenLieder, zug, griff }: { ev: Ereignis; probenLieder: 
           <Plus size={18} />
           {istProbe ? 'Lied vormerken' : 'Lied eintragen'}
         </button>
+        {gespeichert.length > 0 && (
+          <>
+            <button
+              className="textbtn"
+              type="button"
+              aria-label={`Noten: ${ereignisTitel(ev)}`}
+              onClick={() => nav.geh({ v: 'noten', titel: ereignisTitel(ev), lieder: gespeichert })}
+            >
+              <Noten size={18} />
+              Noten
+            </button>
+            <button className="textbtn light" type="button" aria-label={`Liederliste teilen: ${ereignisTitel(ev)}`} onClick={teilen}>
+              <Teilen />
+              Teilen
+            </button>
+          </>
+        )}
         {!istProbe && probenLieder.length > 0 && (
           <button className="textbtn light" type="button" onClick={() => nav.geh({ v: 'uebernehmen', ev: ev.id })}>
             <Uebernehmen />

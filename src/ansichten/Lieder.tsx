@@ -1,8 +1,9 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Fehlerkarte, Gesungen, HinweisMarke, Kopf } from '../bausteine'
-import { kennung, nachKennung, STATUS_RANG, STATUS_TEXT, sucheLieder, useDaten, type Lied } from '../daten'
+import { kennung, nachKennung, nachPause, STATUS_RANG, STATUS_TEXT, sucheLieder, useDaten, type Lied } from '../daten'
 import { LIEDER_ANFANG, useNav, type LiederEinstellung } from '../navigation'
 import { Lupe, Rechts, Runter } from '../symbole'
+import Filterwahl from './Filterwahl'
 
 // Reiter „Lieder“: Suche, drei Auswahlmenüs (Herkunft, Status, Thema), Sortierung.
 // Festgelegt von Daniel am 7.11.2026, siehe Phasenplan.
@@ -20,7 +21,7 @@ const STATUS: [LiederEinstellung['status'], string][] = [
   ['unbekannt', 'Unbekannt'],
 ]
 const SORTIERUNG: [LiederEinstellung['sortierung'], string][] = [
-  ['haeufigkeit', 'Häufigkeit'],
+  ['haeufigkeit', 'Häufigkeit (12 Monate)'],
   ['laengst', 'am längsten nicht gesungen'],
   ['nummer', 'Nummer'],
   ['titel', 'Titel'],
@@ -47,15 +48,15 @@ export default function Lieder() {
   }, [e.herkunft, e.status, e.thema])
 
   const sortiert = useMemo(() => {
-    const { anzahlJahr, zuletzt } = daten.statistik
+    const { anzahl, zuletzt } = daten.statistik
     const rang = (l: Lied) => STATUS_RANG[l.status] ?? 9
     const vergleich: Record<LiederEinstellung['sortierung'], (a: Lied, b: Lied) => number> = {
       // häufigste oben; bei gleicher Häufigkeit erlernt, in Arbeit, unbekannt; dann Nummer
       haeufigkeit: (a, b) =>
-        (anzahlJahr.get(b.id) ?? 0) - (anzahlJahr.get(a.id) ?? 0) || rang(a) - rang(b) || nachKennung(a, b),
+        (anzahl.get(b.id) ?? 0) - (anzahl.get(a.id) ?? 0) || rang(a) - rang(b) || nachKennung(a, b),
       // erlernte zuerst; innerhalb: nie gesungen, dann am längsten her; dann Nummer
       laengst: (a, b) =>
-        rang(a) - rang(b) || (zuletzt.get(a.id) ?? '').localeCompare(zuletzt.get(b.id) ?? '') || nachKennung(a, b),
+        rang(a) - rang(b) || nachPause(zuletzt)(a, b),
       nummer: nachKennung,
       titel: (a, b) => a.titel.localeCompare(b.titel, 'de') || nachKennung(a, b),
     }
@@ -106,19 +107,19 @@ export default function Lieder() {
       </div>
 
       <div className="filterreihe" role="group" aria-label="Filter">
-        <Auswahl
+        <Filterwahl
           name="Herkunft"
           wert={e.herkunft}
           optionen={HERKUNFT}
           onWahl={(w) => setze({ herkunft: w as LiederEinstellung['herkunft'] })}
         />
-        <Auswahl
+        <Filterwahl
           name="Status"
           wert={e.status}
           optionen={STATUS}
           onWahl={(w) => setze({ status: w as LiederEinstellung['status'] })}
         />
-        <Auswahl
+        <Filterwahl
           name="Thema"
           wert={e.thema === 'alle' ? 'alle' : String(e.thema)}
           optionen={[['alle', 'Alle'], ...daten.themen.map((t): [string, string] => [String(t.id), t.name])]}
@@ -128,7 +129,7 @@ export default function Lieder() {
 
       <div className="sortrow">
         <label className="sortsel">
-          {suche ? 'Treffer nach Nummer' : `Sortiert nach: ${SORTIERUNG.find(([k]) => k === e.sortierung)?.[1]}`}
+          {suche ? 'Beste Treffer zuerst' : `Sortiert nach: ${SORTIERUNG.find(([k]) => k === e.sortierung)?.[1]}`}
           {!suche && <Runter />}
           {!suche && (
             <select
@@ -188,38 +189,10 @@ export default function Lieder() {
   )
 }
 
-function Auswahl({
-  name,
-  wert,
-  optionen,
-  onWahl,
-}: {
-  name: string
-  wert: string
-  optionen: [string, string][]
-  onWahl: (w: string) => void
-}) {
-  const aktiv = wert !== 'alle'
-  const text = aktiv ? optionen.find(([k]) => k === wert)?.[1] ?? name : name
-  return (
-    <label className={'chip' + (aktiv ? ' on' : '')}>
-      <span className="chiptext">{text}</span>
-      <Runter />
-      <select aria-label={name} value={wert} onChange={(ev) => onWahl(ev.target.value)}>
-        {optionen.map(([k, t]) => (
-          <option key={k} value={k}>
-            {k === 'alle' ? `${name}: alle` : t}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
-
 function LiedZeile({ lied, onOeffne, gewaehlt }: { lied: Lied; onOeffne: (l: Lied) => void; gewaehlt?: boolean }) {
   const daten = useDaten()
   const hinweise = daten.offeneHinweise.get(lied.id) ?? 0
-  const jeGesungen = daten.statistik.zuletzt.has(lied.id)
+  const jeGesungen = daten.statistik.zuletzt.has(lied.id) || daten.statistik.geplant.has(lied.id)
   const unbekannt = lied.status === 'unbekannt'
   return (
     <li className={unbekannt ? 'dim' : undefined}>

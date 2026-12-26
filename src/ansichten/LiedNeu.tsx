@@ -66,12 +66,9 @@ export default function LiedNeu() {
       setLaeuft(false)
       return
     }
-    let meldung = `${kennung(lied)} angelegt`
-    if (datei) {
-      const problem = await daten.notenSetzen(lied, datei)
-      if (problem) meldung = `${kennung(lied)} angelegt – ${problem} Noten auf der Lied-Seite erneut hochladen.`
-    }
-    zeige(meldung)
+    const problem = datei ? await daten.notenSetzen(lied, datei) : null
+    if (problem) zeige(`${kennung(lied)} angelegt – ${problem} Noten auf der Lied-Seite erneut hochladen.`, { fehler: true })
+    else zeige(`${kennung(lied)} angelegt`)
     nav.ersetze({ v: 'lied', id: lied.id })
   }
 
@@ -124,7 +121,7 @@ export default function LiedNeu() {
             datei={datei}
             onWahl={(d) => {
               const problem = notenPruefen(d)
-              if (problem) zeige(problem)
+              if (problem) zeige(problem, { fehler: true })
               else setDatei(d)
             }}
             onEntfernen={() => setDatei(null)}

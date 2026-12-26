@@ -1,5 +1,6 @@
 import { useRef, type RefObject } from 'react'
 import { Kopf, Zurueck } from '../bausteine'
+import { useMeldung } from '../meldung'
 import { useNav } from '../navigation'
 import { Kreuz } from '../symbole'
 import Export from '../einsingen/Export'
@@ -23,7 +24,28 @@ export default function ProbeAuswahl({ fest }: { fest?: boolean }) {
   const { stand } = useInhalt()
   const auswahl = useThemenAuswahl()
   const d = stand.art === 'bereit' ? stand.d : null
+  const zeige = useMeldung()
   const n = auswahl.schluessel.length
+
+  /** Auswahl ändern und anbieten, das zurückzunehmen */
+  function mitRueckgaengig(text: string, aendern: () => void) {
+    const vorher = auswahl.schluessel
+    aendern()
+    zeige(text, { aktion: { text: 'Rückgängig', tun: () => auswahl.setzen(vorher) } })
+  }
+
+  /** Mit der Tastatur umsortieren: Alt und Pfeil hoch oder runter */
+  function rueckeMitTaste(e: React.KeyboardEvent, s: string) {
+    const schritt = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0
+    if (!e.altKey || !schritt) return
+    e.preventDefault()
+    const stelle = auswahl.schluessel.indexOf(s) + schritt
+    if (stelle < 0 || stelle >= n) return
+    const neu = auswahl.schluessel.filter((x) => x !== s)
+    neu.splice(stelle, 0, s)
+    auswahl.ordnen(neu)
+    zeige(`An Stelle ${stelle + 1} von ${n}`)
+  }
 
   const flaeche = useRef<HTMLDivElement>(null)
   const { zug, geist, geistRef, griff } = useZiehen<string>(flaeche, (z: Zug<string>) => {
@@ -74,11 +96,18 @@ export default function ProbeAuswahl({ fest }: { fest?: boolean }) {
                 >
                   <span className="num">{i + 1}</span>
                   <div className="main">
-                    <button type="button" className="auswahl-titel" disabled={!p.folie} onClick={() => {
-                          const a = { v: 'familie' as const, id: p.w.familie, stufe: p.w.einheit }
-                          if (nav.layout === 'breit') nav.geh(a)
-                          else nav.inUebungen(a)
-                        }}>
+                    <button
+                      type="button"
+                      className="auswahl-titel"
+                      disabled={!p.folie}
+                      aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                      onKeyDown={(e) => rueckeMitTaste(e, p.s)}
+                      onClick={() => {
+                        const a = { v: 'familie' as const, id: p.w.familie, stufe: p.w.einheit }
+                        if (nav.layout === 'breit') nav.geh(a)
+                        else nav.inUebungen(a)
+                      }}
+                    >
                       {p.f && p.folie ? p.f.name : `${p.s} (nicht mehr vorhanden)`}
                     </button>
                     {p.f && p.folie && (
@@ -90,7 +119,7 @@ export default function ProbeAuswahl({ fest }: { fest?: boolean }) {
                     )}
                   </div>
                   <div className="auswahl-knoepfe">
-                    <button type="button" className="xbtn" aria-label="Aus der Auswahl nehmen" onClick={() => auswahl.entfernen(p.s)}>
+                    <button type="button" className="xbtn" aria-label="Aus der Auswahl nehmen" onClick={() => mitRueckgaengig('Aus der Auswahl genommen', () => auswahl.entfernen(p.s))}>
                       <Kreuz />
                     </button>
                   </div>
@@ -100,12 +129,12 @@ export default function ProbeAuswahl({ fest }: { fest?: boolean }) {
           </div>
           {n > 1 && (
             <p className="note">
-              {fingerGeraet() ? 'Lange drücken, um eine Übung zu verschieben.' : 'Übungen lassen sich mit der Maus verschieben.'}
+              {fingerGeraet() ? 'Lange drücken, um eine Übung zu verschieben.' : 'Übungen lassen sich mit der Maus verschieben oder mit Alt und den Pfeiltasten.'}
             </p>
           )}
           {geist && <Geist geist={geist} geistRef={geistRef} nummer={(zug?.index ?? 0) + 1} />}
 
-          <button className="textbtn gefahr" type="button" onClick={auswahl.leeren}>
+          <button className="textbtn gefahr" type="button" onClick={() => mitRueckgaengig('Auswahl geleert', auswahl.leeren)}>
             Auswahl leeren
           </button>
         </>
