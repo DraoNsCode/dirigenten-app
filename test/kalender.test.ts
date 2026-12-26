@@ -9,10 +9,14 @@ import {
   kalenderwoche,
   montagVon,
   ostersonntag,
+  tagWort,
   terminKurz,
+  terminName,
   wochenAbstand,
   wochenMonat,
+  wochenplan,
   wochenTitel,
+  wochenWort,
   zeitpunkt,
 } from '../src/kalender'
 
@@ -66,5 +70,30 @@ describe('Kalender', () => {
     vi.useFakeTimers({ now: new Date(2026, 11, 26, 18, 0) })
     expect(zeitpunkt(new Date(2026, 11, 26, 9, 5).getTime())).toBe('heute, 9:05')
     expect(zeitpunkt(new Date(2025, 11, 24, 17, 30).getTime())).toBe('24.12.2025, 17:30')
+  })
+
+  it('nennt Termine so, wie man sie ausspricht', () => {
+    expect(ereignisseAm(ausIso('2026-11-29')).map(terminName)).toEqual(['Sonntag vormittags', 'Sonntag nachmittags'])
+    expect(ereignisseAm(ausIso('2026-12-24')).map(terminName)).toEqual(['Heiligabend'])
+    const bezug = ausIso('2026-12-26')
+    expect(['2026-12-26', '2026-12-27', '2026-12-31'].map((t) => tagWort(ausIso(t), bezug))).toEqual(['Heute', 'Morgen', 'Donnerstag'])
+    expect([0, 1, -1, 3, -2].map(wochenWort)).toEqual(['Diese Woche', 'Nächste Woche', 'Letzte Woche', 'In 3 Wochen', 'Vor 2 Wochen'])
+  })
+
+  it('stellt auf die Bühne, was als Nächstes dran ist', () => {
+    const montag = ausIso('2026-11-23')
+    const plan = (jetzt: string) => {
+      const { dran, kommt, war } = wochenplan(montag, new Date(jetzt))
+      return [dran?.id ?? null, kommt.map((e) => e.id), war.map((e) => e.id)]
+    }
+    const [probe, vm, nm] = ereignisseDerWoche(montag).map((e) => e.id)
+    expect(plan('2026-11-24T10:00')).toEqual([probe, [vm, nm], []])
+    expect(plan('2026-11-26T23:00')).toEqual([probe, [vm, nm], []])
+    expect(plan('2026-11-28T10:00')).toEqual([vm, [nm], [probe]])
+    expect(plan('2026-11-29T09:00')).toEqual([vm, [nm], [probe]])
+    // Nachmittags ist der zweite Gottesdienst dran; der vom Vormittag bleibt offen auf dem Blatt
+    expect(plan('2026-11-29T14:00')).toEqual([nm, [vm], [probe]])
+    // Eine andere Woche steht vollständig da
+    expect(plan('2026-12-02T10:00')).toEqual([null, [probe, vm, nm], []])
   })
 })

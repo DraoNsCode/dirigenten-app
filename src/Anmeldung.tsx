@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { AuthError } from '@supabase/supabase-js'
+import { Bild } from './bausteine'
 import { supabase } from './supabase'
 
 function fehlertext(error: AuthError): string {
@@ -27,14 +28,14 @@ export default function Anmeldung() {
 
   return (
     <div className="login">
-      <header className="head">
-        <div className="eyebrow">Gemeindechor</div>
-        <h1>Dirigenten-App</h1>
-        <div className="goldline" />
-      </header>
-      <p className="note">
-        Nur für die Dirigenten. Einmal anmelden, danach bleibt dieses Gerät angemeldet.
-      </p>
+      <div className="buehne">
+        <Bild name="hand" />
+        <header className="innen">
+          <h1>Dirigenten-App</h1>
+        </header>
+      </div>
+      <div className="blatt">
+        <div className="innen">
       <form onSubmit={anmelden} noValidate>
         <div className="field">
           <label htmlFor="email">E-Mail</label>
@@ -71,6 +72,9 @@ export default function Anmeldung() {
           {laeuft ? 'Anmelden …' : 'Anmelden'}
         </button>
       </form>
+          <p className="note">Nur für die Dirigenten. Einmal anmelden, danach bleibt dieses Gerät angemeldet.</p>
+        </div>
+      </div>
     </div>
   )
 }

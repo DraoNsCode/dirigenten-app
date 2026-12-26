@@ -28,6 +28,11 @@ export default function Leiste({
   const n = useThemenAuswahl().schluessel.length
   return (
     <nav className={seitlich ? 'tabs seite' : 'tabs'} aria-label="Hauptnavigation">
+      {seitlich && (
+        <div className="tabs-marke" aria-hidden="true">
+          Dirigenten-App
+        </div>
+      )}
       {REITER.map(({ id, text, Symbol }) => (
         <button
           key={id}

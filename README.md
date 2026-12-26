@@ -22,6 +22,20 @@ Im Code stehen nur die Projektadresse und der **öffentliche** Schlüssel von Su
 
 Neue Konten nur im Supabase-Dashboard anlegen: Authentication → Users → „Add user“ → „Create new user“, mit „Auto Confirm User“. Die freie Registrierung ist abgeschaltet.
 
+## Zählung
+
+Wie oft ein Lied gesungen wurde, zählt die App über drei Quartale: das laufende und die beiden davor (`src/statistik.ts`). Beginnt ein neues Quartal, fällt nur das älteste heraus; die Liste fängt nie bei null an. Gezählt werden Gottesdienste, keine Proben. In den Listen steht die Zahl mit einem Balken je Quartal.
+
+## Gestaltung
+
+Dieselbe Formensprache wie die Sänger-App („Bühne und Blatt“), hier im Blau des App-Bilds. Alles liegt in `src/styles.css`, die Schriften in `src/schriften.css`.
+
+- **Bühne** (dunkel): worum es gerade geht und die häufigsten Handgriffe. **Blatt** (hell, gewölbte Kante): lesen und auswählen. Jede Ansicht benutzt dafür `Seite` aus `src/bausteine.tsx`.
+- Am PC liegt die Liste links auf der Bühne, das Einzelne rechts auf dem Blatt. Dort steht auch ohne Auswahl etwas Nützliches: Wochenübersicht, Repertoire im Überblick, erstes Thema oder die Folienauswahl.
+- Farben heißen nach ihrer Aufgabe (`--text`, `--leise`, `--akzent`, `--haupt` …) und werden je Fläche gesetzt. Dadurch passt jeder Baustein auf Bühne und Blatt, hell und dunkel.
+- Bilder: die Hand vom App-Bild und vier gemalte Gegenstände (`werkzeug/bilder/`). `werkzeug/bilder.py` stellt sie frei und legt sie in `src/bilder/` ab.
+- Barlow bleibt nur für die Silben unter den Noten. Die Folien-PDFs haben eigene Schriften und sind unverändert.
+
 ## Ohne Verbindung
 
 Die App startet und zeigt Wochenplan, Lieder und Hinweise auch ohne Verbindung. Ein Band oben nennt dann den Stand der Daten. Geändert werden kann nur mit Verbindung.

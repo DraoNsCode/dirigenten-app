@@ -167,3 +167,40 @@ export function besondereTage(montag: Date): string[] {
   }
   return namen
 }
+
+const WOCHENTAGE_LANG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag']
+
+/** „Sonntag vormittags“, „Palmsonntag nachmittags“, „Heiligabend“, „Probe“ */
+export const terminName = (e: Ereignis) => e.name.replace(/^Gottesdienst(?= )/, WOCHENTAGE_LANG[e.datum.getDay()])
+
+/** „So 27.12.“ */
+export const tagKurz = (d: Date) => `${WOCHENTAGE[d.getDay()]} ${kurzDatum(d)}`
+
+/** „Heute“, „Morgen“, sonst der Wochentag */
+export function tagWort(d: Date, bezug = heute()) {
+  const abstand = Math.round((d.getTime() - bezug.getTime()) / 864e5)
+  return abstand === 0 ? 'Heute' : abstand === 1 ? 'Morgen' : WOCHENTAGE_LANG[d.getDay()]
+}
+
+/** „Diese Woche“, „Nächste Woche“, „In 3 Wochen“, „Vor 2 Wochen“ */
+export function wochenWort(abstand: number) {
+  if (abstand === 0) return 'Diese Woche'
+  if (abstand === 1) return 'Nächste Woche'
+  if (abstand === -1) return 'Letzte Woche'
+  return abstand > 0 ? `In ${abstand} Wochen` : `Vor ${-abstand} Wochen`
+}
+
+/** Ab dieser Stunde gilt der Vormittagsgottesdienst des Tages als gewesen */
+const MITTAG = 13
+export const istNachmittag = (jetzt: Date) => jetzt.getHours() >= MITTAG
+
+/** Eine Woche so geordnet, wie man sie braucht: was dran ist, was noch kommt, was schon war.
+ *  Nur in der laufenden Woche; eine andere Woche steht vollständig unter `kommt`. */
+export function wochenplan(montag: Date, jetzt: Date): { dran?: Ereignis; kommt: Ereignis[]; war: Ereignis[] } {
+  const alle = ereignisseDerWoche(montag)
+  if (iso(montagVon(jetzt)) !== iso(montag)) return { kommt: alle, war: [] }
+  const tag = iso(jetzt)
+  const offen = alle.filter((e) => e.iso >= tag)
+  const dran = offen.find((e) => !(e.iso === tag && e.termin === 'vm' && istNachmittag(jetzt)))
+  return { dran, kommt: offen.filter((e) => e !== dran), war: alle.filter((e) => e.iso < tag) }
+}

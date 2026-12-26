@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Kopf } from '../bausteine'
+import { Seite } from '../bausteine'
 import { probeZeile } from '../einsingen/folie'
 import { useNav } from '../navigation'
 import { useInhalt } from '../themen/daten'
@@ -45,13 +45,12 @@ export default function FolienListe() {
   }
 
   return (
-    <div className="stapel">
-      <Kopf eyebrow={probeZeile()} titel="Folien" />
+    <Seite titel="Folien" unter={probeZeile()} bild="pult">
       <Ladezustand stand={stand} neuLaden={neuLaden} />
 
       {d && (
         <>
-          <p className="note fo-hinweis">G = Grundübung, Zahlen = Stufen. Name antippen: Seite lesen.</p>
+          <p className="note">G steht für die Grundübung, die Zahlen für die Stufen. Ein Tipp auf den Namen öffnet die Übung.</p>
           <div className="fo-themen">
             {gruppen.map((g) => (
               <ThemaGruppe key={g.id} id={g.id} name={g.name} familien={g.familien} offen={offen.has(g.id)} umschalten={umschalten} />
@@ -60,7 +59,7 @@ export default function FolienListe() {
         </>
       )}
       <ThemenLeiste />
-    </div>
+    </Seite>
   )
 }
 

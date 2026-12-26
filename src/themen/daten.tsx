@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { istNetzfehler } from '../fehler'
 import { alsJson, ausGeraet, ausNetz } from '../ablage'
 import { FORMATE, type Familie, type InhaltDatei, type Thema } from './typen'
 
@@ -45,6 +46,7 @@ function pruefen(bytes: ArrayBuffer): Inhalt {
 }
 
 function fehlerText(err: unknown): { text: string; fehlt?: boolean } {
+  if (istNetzfehler(err)) return { text: 'keine Verbindung' }
   const text = err instanceof Error ? err.message : ((err as { message?: string })?.message ?? String(err))
   return /not.?found|nicht gefunden/i.test(text) ? { text, fehlt: true } : { text }
 }

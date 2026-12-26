@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Kopf } from '../bausteine'
+import { Seite, Teil } from '../bausteine'
 import { useDaten } from '../daten'
 import { fehlerText } from '../fehler'
 import { zeitpunkt } from '../kalender'
@@ -7,7 +7,7 @@ import { useMeldung } from '../meldung'
 import { useNav } from '../navigation'
 import { useNoten } from '../noten'
 import { supabase } from '../supabase'
-import { Abmelden, Datei, Neu, Plus, Rechts, Wochen } from '../symbole'
+import { Abmelden, Balken, Datei, Neu, Plus, Rechts, Wochen } from '../symbole'
 
 declare const __STAND__: string
 
@@ -24,57 +24,43 @@ export default function Menue({ email }: { email: string }) {
     if (error) zeige(`Nicht abgemeldet – ${fehlerText(error)}`, { fehler: true })
   }
 
-  return (
-    <>
-      <Kopf eyebrow="Weitere Funktionen" titel="Menü" />
+  const punkte: { titel: string; text: string; Symbol: typeof Plus; tun: () => void }[] = [
+    { titel: 'Wochenübersicht', text: 'Welche Wochen schon geplant sind', Symbol: Wochen, tun: () => nav.geh({ v: 'wochen' }) },
+    { titel: 'Repertoire im Überblick', text: 'Oft gesungen, länger nicht gesungen, Themen', Symbol: Balken, tun: () => nav.geh({ v: 'ueberblick' }) },
+    { titel: 'Lied hinzufügen', text: 'Ein Lied außerhalb des Liederbuchs, Noten als PDF', Symbol: Plus, tun: () => nav.geh({ v: 'neu' }) },
+    // Übergangsweise: die frühere Sammlung, bis der Reiter „Übungen“ sie ersetzt
+    { titel: 'Bisherige Übungssammlung', text: 'Übergangsweise: die früheren Übungen und Erklärungen', Symbol: Datei, tun: () => nav.reiter('sammlung') },
+  ]
 
+  return (
+    <Seite titel="Menü" bild="metronom">
       <ul className="menu">
-        <li>
-          <button className="menubtn" type="button" onClick={() => nav.geh({ v: 'wochen' })}>
-            <Wochen />
-            <span className="main">
-              <span className="t">Wochenübersicht</span>
-              <span className="d">Kalenderwochen dieses Monats und der nächsten drei; antippen führt in die Woche</span>
-            </span>
-            <Rechts size={18} />
-          </button>
-        </li>
-        <li>
-          <button className="menubtn" type="button" onClick={() => nav.geh({ v: 'neu' })}>
-            <Plus />
-            <span className="main">
-              <span className="t">Lied hinzufügen</span>
-              <span className="d">Lied außerhalb des Liederbuchs anlegen, Noten als PDF</span>
-            </span>
-            <Rechts size={18} />
-          </button>
-        </li>
-        <li>
-          {/* Übergangsweise: die frühere Sammlung, bis der Reiter „Übungen“ sie ersetzt */}
-          <button className="menubtn" type="button" onClick={() => nav.reiter('sammlung')}>
-            <Datei />
-            <span className="main">
-              <span className="t">Bisherige Übungssammlung</span>
-              <span className="d">Übergangsweise: die frühere Sammlung mit Übungen und Erklärungen</span>
-            </span>
-            <Rechts size={18} />
-          </button>
-        </li>
+        {punkte.map(({ titel, text, Symbol, tun }) => (
+          <li key={titel}>
+            <button className="menubtn" type="button" onClick={tun}>
+              <Symbol />
+              <span className="main">
+                <span className="t">{titel}</span>
+                <span className="d">{text}</span>
+              </span>
+              <Rechts size={18} />
+            </button>
+          </li>
+        ))}
       </ul>
 
       <AufDemGeraet />
 
-      <section className="card">
-        <h2>Anmeldung</h2>
+      <Teil titel="Anmeldung">
         <p>Angemeldet als {email}</p>
         <button className="textbtn" type="button" onClick={abmelden} disabled={laeuft}>
           <Abmelden />
           Abmelden
         </button>
-      </section>
+      </Teil>
 
       <p className="note">Stand der App: {__STAND__}</p>
-    </>
+    </Seite>
   )
 }
 
@@ -96,8 +82,7 @@ function AufDemGeraet() {
   }
 
   return (
-    <section className="card">
-      <h2>Auf diesem Gerät</h2>
+    <Teil titel="Auf diesem Gerät">
       <p>
         {daten.geladenUm ? `Daten von ${zeitpunkt(daten.geladenUm)}` : 'Noch keine Daten geladen'}
         {daten.offline && ' – zurzeit ohne Verbindung'}
@@ -119,6 +104,6 @@ function AufDemGeraet() {
       {noten.alle && noten.laeuft && <progress max={mitNoten.length} value={da} aria-label="Noten laden" />}
       {noten.fehler && <p className="note status-fehler">Noten nicht vollständig geladen – {noten.fehler}</p>}
       <p className="note">Die Noten dieser und der nächsten Woche lädt die App von selbst. Sie gehen dann auch ohne Verbindung auf.</p>
-    </section>
+    </Teil>
   )
 }

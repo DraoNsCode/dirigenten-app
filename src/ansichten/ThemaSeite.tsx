@@ -1,4 +1,4 @@
-import { Kopf, Zurueck } from '../bausteine'
+import { Seite } from '../bausteine'
 import { useNav } from '../navigation'
 import { Rechts } from '../symbole'
 import { Abschnitt } from '../uebungen/Teile'
@@ -10,7 +10,8 @@ import type { Familie } from '../themen/typen'
 // die weiteren Abschnitte stehen eingeklappt darunter. Ein Thema ohne Familien ist ein Lesetext für die Dirigenten:
 // Seine Abschnitte stehen offen untereinander (Daniel, 17.11.2026: „einfach gute Texte zum Lesen“).
 
-export default function ThemaSeite({ id }: { id: string }) {
+/** fest: am PC neben der Liste, solange dort nichts anderes offen ist (ohne „Schließen“) */
+export default function ThemaSeite({ id, fest }: { id: string; fest?: boolean }) {
   const nav = useNav()
   const { stand } = useInhalt()
   const d = stand.art === 'bereit' ? stand.d : null
@@ -18,10 +19,9 @@ export default function ThemaSeite({ id }: { id: string }) {
 
   if (!d || !t) {
     return (
-      <>
-        <Zurueck text="Übungen" />
+      <Seite zurueck="Übungen" titel="">
         <p className="note">{stand.art === 'bereit' ? 'Thema nicht gefunden.' : stand.art === 'fehler' ? 'Die Themen konnten nicht geladen werden.' : 'Lädt …'}</p>
-      </>
+      </Seite>
     )
   }
 
@@ -29,9 +29,7 @@ export default function ThemaSeite({ id }: { id: string }) {
   const oeffne = (fid: string) => nav.geh({ v: 'familie', id: fid })
 
   return (
-    <>
-      <Zurueck text="Übungen" />
-      <Kopf eyebrow="Thema" titel={t.name} klein />
+    <Seite zurueck={fest ? undefined : 'Übungen'} vor="Thema" titel={t.name}>
       <p className="ue-ziel">{t.kern}</p>
 
       {!!t.erkennen?.length && (
@@ -84,6 +82,6 @@ export default function ThemaSeite({ id }: { id: string }) {
           ))
         ))}
       <ThemenLeiste />
-    </>
+    </Seite>
   )
 }

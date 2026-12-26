@@ -28,6 +28,7 @@ import Uebernehmen from './ansichten/Uebernehmen'
 import Lieder from './ansichten/Lieder'
 import Menue from './ansichten/Menue'
 import Wochen from './ansichten/Wochen'
+import Ueberblick from './ansichten/Ueberblick'
 import LiedSeite from './ansichten/LiedSeite'
 import LiedNeu from './ansichten/LiedNeu'
 import Uebungen from './ansichten/Uebungen'
@@ -36,7 +37,7 @@ import ErklaerungSeite from './ansichten/ErklaerungSeite'
 import { SammlungProvider } from './uebungen/sammlung'
 import { AuswahlProvider } from './uebungen/auswahl'
 import Auswahl from './ansichten/Auswahl'
-import Vorbereiten from './ansichten/Vorbereiten'
+import Vorbereiten, { ErstesThema } from './ansichten/Vorbereiten'
 import ThemaSeite from './ansichten/ThemaSeite'
 import FamilieSeite from './ansichten/FamilieSeite'
 import { InhaltProvider } from './themen/daten'
@@ -386,6 +387,8 @@ function Hauptansicht({ email }: { email: string }) {
         return <Menue email={email} />
       case 'wochen':
         return <Wochen />
+      case 'ueberblick':
+        return <Ueberblick />
       case 'lied':
         return <LiedSeite key={a.id} id={a.id} />
       case 'neu':
@@ -430,10 +433,7 @@ function Hauptansicht({ email }: { email: string }) {
               </BereichKontext.Provider>
               <BereichKontext.Provider value="detail">
                 <section className="view detail-bereich" key={detail ? schluessel(detail) : 'leer'} aria-label="Details" ref={detailRef}>
-                  {/* Reiter „Folien“: rechts steht ohne andere Ansicht immer die Auswahl mit dem Export */}
-                  <div className="inhalt">
-                    {detail ? zeige(detail) : reiter === 'folien' ? <ProbeAuswahl fest /> : <LeererBereich reiter={reiter} />}
-                  </div>
+                  <div className="inhalt">{detail ? zeige(detail) : <OhneDetail reiter={reiter} />}</div>
                 </section>
               </BereichKontext.Provider>
             </>
@@ -468,18 +468,23 @@ function Hauptansicht({ email }: { email: string }) {
   )
 }
 
-function LeererBereich({ reiter }: { reiter: Reiter }) {
-  const text: Record<Reiter, string> = {
-    woche: 'Bei einem Termin „Lied eintragen“ oder „Lied vormerken“ wählen oder ein Lied antippen – es erscheint hier.',
-    lieder: 'Ein Lied auswählen, um Angaben, Noten und Hinweise zu sehen.',
-    uebungen: 'Ein Thema oder eine Familie antippen, um es hier zu lesen.',
-    folien: '',
-    sammlung: 'Eine Übung oder Erklärung auswählen, um sie hier zu lesen.',
-    menue: 'Wochenübersicht oder „Lied hinzufügen“ wählen.',
+/** Breit, solange rechts nichts geöffnet ist: was beim Planen neben der Liste hilft */
+function OhneDetail({ reiter }: { reiter: Reiter }) {
+  switch (reiter) {
+    case 'woche':
+      return <Wochen fest />
+    case 'lieder':
+    case 'menue':
+      return <Ueberblick fest />
+    case 'folien':
+      return <ProbeAuswahl fest />
+    case 'uebungen':
+      return <ErstesThema />
+    default:
+      return (
+        <div className="leer-bereich">
+          <p>Links eine Übung oder Erklärung wählen, um hier zu lesen.</p>
+        </div>
+      )
   }
-  return (
-    <div className="leer-bereich">
-      <p>{text[reiter]}</p>
-    </div>
-  )
 }

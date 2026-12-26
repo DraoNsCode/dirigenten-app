@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
-import { Gesungen, HinweisMarke, Kopf, Zurueck } from '../bausteine'
+import { HinweisMarke, Seite, Suchfeld, Teil, Zaehlung, Zuletzt } from '../bausteine'
 import { gottesdienstRang, kennung, liederInGottesdiensten, STATUS_TEXT, sucheLieder, useDaten, type Lied } from '../daten'
-import { ereignisAusId, ereignisseDerWoche, ereignisTitel, kurzDatum, montagVon, terminKurz, type Ereignis } from '../kalender'
+import { ereignisAusId, ereignisseDerWoche, kurzDatum, montagVon, tagKurz, terminKurz, terminName, type Ereignis } from '../kalender'
 import { useMeldung } from '../meldung'
 import { useNav } from '../navigation'
-import { Haken, Lupe, Plus } from '../symbole'
+import { Haken, Plus } from '../symbole'
 import { vorschlaege, zumThema } from '../vorschlaege'
 import Filterwahl from './Filterwahl'
 
@@ -51,35 +51,28 @@ export default function Suche({ evId }: { evId: string }) {
       ? zumThema(thema, daten).sort(nachRang)
       : null
 
+  const anzahl = hier.size
   return (
-    <>
-      <Zurueck text="Wochenplan" />
-      <Kopf eyebrow={ereignisTitel(ev)} titel={istProbe ? 'Lied vormerken' : 'Lied eintragen'} klein />
-      <div className="search">
-        <Lupe />
-        <input
-          type="search"
-          autoComplete="off"
-          autoCorrect="off"
-          enterKeyHint="search"
-          aria-label="Lied suchen, Nummer oder Titel"
-          placeholder="Nummer oder Titel, z. B. 74 oder R 13"
-          value={eingabe}
-          onChange={(e) => setEingabe(e.target.value)}
-          autoFocus
-        />
+    <Seite
+      zurueck="Wochenplan"
+      vor={`${terminName(ev)}, ${tagKurz(ev.datum)}`}
+      titel={istProbe ? 'Lied vormerken' : 'Lied eintragen'}
+      unter={anzahl ? `Schon ${anzahl === 1 ? '1 Lied' : `${anzahl} Lieder`}: ${[...hier].flatMap((id) => daten.lieder.get(id) ?? []).map(kennung).join(', ')}` : undefined}
+      buehne={<Suchfeld name="Lied suchen, Nummer oder Titel" platzhalter="Nummer oder Titel, z. B. 74" wert={eingabe} onWert={setEingabe} autoFocus />}
+    >
+      <div className="filter">
+        <div className="woerter">
+          <Filterwahl
+            name="Thema"
+            wert={thema === null ? 'alle' : String(thema)}
+            optionen={[['alle', 'Alle'], ...daten.themen.map((t): [string, string] => [String(t.id), t.name])]}
+            onWahl={(w) => setThema(w === 'alle' ? null : Number(w))}
+          />
+        </div>
+        <p className="note">Titel antippen zeigt die Noten.{!istProbe && ' Eintragen lassen sich nur erlernte Lieder.'}</p>
       </div>
-      <div className="filterreihe">
-        <Filterwahl
-          name="Thema"
-          wert={thema === null ? 'alle' : String(thema)}
-          optionen={[['alle', 'Alle'], ...daten.themen.map((t): [string, string] => [String(t.id), t.name])]}
-          onWahl={(w) => setThema(w === 'alle' ? null : Number(w))}
-        />
-      </div>
-      <p className="note">Titel antippen zeigt die Noten.{!istProbe && ' Eintragen lassen sich nur erlernte Lieder.'}</p>
       {/* Beim Rollen durch die Liste die Tastatur wegnehmen, sie verdeckt sonst die Hälfte */}
-      <div className="section" onTouchMove={() => document.activeElement instanceof HTMLInputElement && document.activeElement.blur()}>
+      <div className="formular" onTouchMove={() => document.activeElement instanceof HTMLInputElement && document.activeElement.blur()}>
         {probe && ausProbe.length > 0 && <Liste titel={`Aus der Probe vom ${kurzDatum(probe.datum)}`} ev={ev} lieder={ausProbe} />}
         {treffer ? (
           <Liste titel={!treffer.length ? 'Keine Treffer' : sucht ? 'Treffer' : 'Lieder zu diesem Thema'} ev={ev} lieder={treffer} />
@@ -92,15 +85,14 @@ export default function Suche({ evId }: { evId: string }) {
           )
         )}
       </div>
-    </>
+    </Seite>
   )
 }
 
 function Liste({ titel, ev, lieder, kurz }: { titel: string; ev: Ereignis; lieder: Lied[]; kurz?: number }) {
   const [zahl, setZahl] = useState(kurz ?? Infinity)
   return (
-    <section>
-      <h3>{titel}</h3>
+    <Teil titel={titel}>
       {lieder.slice(0, zahl).map((l) => (
         <Treffer key={l.id} ev={ev} lied={l} />
       ))}
@@ -109,7 +101,7 @@ function Liste({ titel, ev, lieder, kurz }: { titel: string; ev: Ereignis; liede
           Mehr anzeigen
         </button>
       )}
-    </section>
+    </Teil>
   )
 }
 
@@ -127,6 +119,12 @@ function Treffer({ ev, lied }: { ev: Ereignis; lied: Lied }) {
 
   async function hinzufuegen() {
     if (await daten.eintragen(ev, lied.id)) zeige(`${kennung(lied)} ${istProbe ? 'vorgemerkt' : 'eingetragen'}`)
+  }
+
+  // Verdrückt: Der Haken nimmt das Lied gleich wieder heraus
+  async function wegnehmen() {
+    const alter = await daten.entfernen(ev, lied.id)
+    if (alter) zeige(`${kennung(lied)} entfernt`, { aktion: { text: 'Rückgängig', tun: () => void daten.wiederherstellen(alter) } })
   }
 
   return (
@@ -152,13 +150,8 @@ function Treffer({ ev, lied }: { ev: Ereignis; lied: Lied }) {
             'noch nicht erlernt'
           ) : istProbe ? (
             <>
-              {STATUS_TEXT[lied.status] ?? lied.status}
-              {gesungenBekannt && (
-                <>
-                  {' · '}
-                  <Gesungen liedId={lied.id} />
-                </>
-              )}
+              <span>{STATUS_TEXT[lied.status] ?? lied.status}</span>
+              {gesungenBekannt && <Gesungen liedId={lied.id} />}
             </>
           ) : (
             <Gesungen liedId={lied.id} />
@@ -167,9 +160,15 @@ function Treffer({ ev, lied }: { ev: Ereignis; lied: Lied }) {
         </span>
       </div>
       {ausgegraut ? null : drin ? (
-        <span className="addbtn done" aria-label="schon eingetragen">
+        <button
+          className="addbtn done"
+          type="button"
+          aria-pressed="true"
+          aria-label={`${kennung(lied)} ${istProbe ? 'vorgemerkt' : 'eingetragen'}, wieder entfernen`}
+          onClick={wegnehmen}
+        >
           <Haken />
-        </span>
+        </button>
       ) : (
         <button
           className="addbtn"
@@ -181,5 +180,15 @@ function Treffer({ ev, lied }: { ev: Ereignis; lied: Lied }) {
         </button>
       )}
     </div>
+  )
+}
+
+function Gesungen({ liedId }: { liedId: number }) {
+  const jemals = useDaten().statistik.zuletzt.has(liedId)
+  return (
+    <>
+      {jemals && <Zaehlung liedId={liedId} />}
+      <Zuletzt liedId={liedId} />
+    </>
   )
 }

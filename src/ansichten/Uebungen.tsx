@@ -1,12 +1,13 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
-import { Fehlerkarte, Kopf } from '../bausteine'
+import { Fehlerkarte, Seite, Suchfeld, Teil } from '../bausteine'
 import { normal } from '../daten'
 import { UEBUNGEN_ANFANG, useNav, type UebungenEinstellung } from '../navigation'
-import { Haken, Links, Lupe, Rechts, Runter } from '../symbole'
+import { Haken, Links, Rechts } from '../symbole'
 import { AuswahlLeiste } from '../uebungen/Teile'
 import { STAND_TEXT, passtSuche, schwierigkeiten, schwierigkeitText, vergleich, type Eintrag } from '../uebungen/anzeige'
 import { useSammlung, type Sammlung } from '../uebungen/sammlung'
 import { useAuswahl } from '../uebungen/auswahl'
+import Filterwahl from './Filterwahl'
 
 // Bisherige Übungssammlung (übergangsweise über das Menü erreichbar, kein eigener Reiter mehr): alle Einträge, nach Gruppe und Bereich geordnet,
 // mit Suche und Filtern (Bereich, Schwierigkeit, Stand, Art).
@@ -104,59 +105,50 @@ export default function Uebungen() {
     : []
 
   return (
-    <div ref={wurzel} className="stapel">
-      <button className="back" type="button" onClick={() => nav.reiter('menue')}>
-        <Links size={20} />
-        Menü
-      </button>
-      <Kopf eyebrow="Übergangsweise" titel="Bisherige Übungssammlung" klein />
-      <div className="search">
-        <Lupe />
-        <input
-          type="search"
-          autoComplete="off"
-          autoCorrect="off"
-          enterKeyHint="search"
-          aria-label="Übungen durchsuchen"
-          placeholder="Titel, Stichwort oder Thema"
-          value={e.suche}
-          onChange={(ev) => setze({ suche: ev.target.value })}
-        />
-      </div>
-
-      <div className="filterreihe" role="group" aria-label="Filter">
-        <FilterChip name="Bereich" wert={e.bereich} gruppen={bereichGruppen} onWahl={(w) => setze({ bereich: w })} />
-        <FilterChip
-          name="Schwierigkeit"
-          wert={e.schwierigkeit}
-          optionen={SCHWIERIGKEIT}
-          onWahl={(w) => setze({ schwierigkeit: w as UebungenEinstellung['schwierigkeit'] })}
-        />
-        <FilterChip name="Stand" wert={e.stand} optionen={STAND} onWahl={(w) => setze({ stand: w as UebungenEinstellung['stand'] })} />
-        <FilterChip name="Art" wert={e.art} optionen={ART} onWahl={(w) => setze({ art: w as UebungenEinstellung['art'] })} />
-      </div>
-
-      <div className="sortrow">
-        {gefiltert ? (
-          <button className="textbtn light zuruecksetzen-inline" type="button" onClick={() => nav.setUebungen(UEBUNGEN_ANFANG)}>
-            Auf Anfang zurücksetzen
+    <div ref={wurzel} className="wischflaeche">
+      <Seite
+        kopfzeile={
+          <button className="back" type="button" onClick={() => nav.reiter('menue')}>
+            <Links size={20} />
+            Menü
           </button>
-        ) : (
-          <span />
-        )}
-        <span className="zaehler">{sammlung ? (gefiltert ? `${anzahl} von ${gesamt}` : `${gesamt} Einträge`) : ''}</span>
+        }
+        titel="Bisherige Übungssammlung"
+        buehne={
+          <Suchfeld name="Übungen durchsuchen" platzhalter="Titel, Stichwort oder Thema" wert={e.suche} onWert={(suche) => setze({ suche })} />
+        }
+      >
+      <div className="filter">
+        <div className="woerter">
+          <Filterwahl name="Bereich" wert={e.bereich} gruppen={bereichGruppen} onWahl={(w) => setze({ bereich: w })} />
+          <Filterwahl
+            name="Schwierigkeit"
+            wert={e.schwierigkeit}
+            optionen={SCHWIERIGKEIT}
+            onWahl={(w) => setze({ schwierigkeit: w as UebungenEinstellung['schwierigkeit'] })}
+          />
+          <Filterwahl name="Stand" wert={e.stand} optionen={STAND} onWahl={(w) => setze({ stand: w as UebungenEinstellung['stand'] })} />
+          <Filterwahl name="Art" wert={e.art} optionen={ART} onWahl={(w) => setze({ art: w as UebungenEinstellung['art'] })} />
+        </div>
+        <div className="filterfuss">
+          <span>{sammlung ? (gefiltert ? `${anzahl} von ${gesamt}` : `${gesamt} Einträge`) : ''}</span>
+          {gefiltert && (
+            <button className="textbtn light" type="button" onClick={() => nav.setUebungen(UEBUNGEN_ANFANG)}>
+              Zurücksetzen
+            </button>
+          )}
+        </div>
       </div>
 
       {(stand.art === 'leer' || stand.art === 'laedt') && <p className="note">Lädt …</p>}
       {stand.art === 'fehler' &&
         (stand.fehlt ? (
-          <section className="card">
-            <h2>Noch keine Übungen</h2>
+          <Teil titel="Noch keine Übungen">
             <p>Die Übungssammlung ist noch nicht hochgeladen.</p>
             <button className="textbtn" type="button" onClick={neuLaden}>
               Noch einmal versuchen
             </button>
-          </section>
+          </Teil>
         ) : (
           <Fehlerkarte text={stand.text} nochmal={neuLaden} />
         ))}
@@ -164,7 +156,7 @@ export default function Uebungen() {
       {sammlung && (
         <>
           {liste.map((a, i) => (
-            <section className="section uebungs-abschnitt" key={a.nr}>
+            <section className="abschnitt" key={a.nr}>
               {(i === 0 || liste[i - 1].gruppe !== a.gruppe) && <p className="gruppe-titel">{a.gruppe}</p>}
               <h3>
                 {a.nr} {a.bereich}
@@ -186,6 +178,7 @@ export default function Uebungen() {
         </>
       )}
       <AuswahlLeiste />
+      </Seite>
     </div>
   )
 }
@@ -220,46 +213,5 @@ function EintragZeile({ x, onOeffne, gewaehlt, inAuswahl }: { x: Eintrag; onOeff
         <Rechts size={18} />
       </button>
     </li>
-  )
-}
-
-function FilterChip({
-  name,
-  wert,
-  optionen,
-  gruppen,
-  onWahl,
-}: {
-  name: string
-  wert: string
-  optionen?: [string, string][]
-  gruppen?: { name: string; optionen: [string, string][] }[]
-  onWahl: (w: string) => void
-}) {
-  const aktiv = wert !== 'alle'
-  const alle = [...(optionen ?? []), ...(gruppen ?? []).flatMap((g) => g.optionen)]
-  const text = aktiv ? (alle.find(([k]) => k === wert)?.[1] ?? name) : name
-  return (
-    <label className={'chip' + (aktiv ? ' on' : '')}>
-      <span className="chiptext">{text}</span>
-      <Runter />
-      <select aria-label={name} value={wert} onChange={(ev) => onWahl(ev.target.value)}>
-        {gruppen && <option value="alle">{`${name}: alle`}</option>}
-        {optionen?.map(([k, t]) => (
-          <option key={k} value={k}>
-            {k === 'alle' ? `${name}: alle` : t}
-          </option>
-        ))}
-        {gruppen?.map((g) => (
-          <optgroup key={g.name} label={g.name}>
-            {g.optionen.map(([k, t]) => (
-              <option key={k} value={k}>
-                {t}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
-    </label>
   )
 }

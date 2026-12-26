@@ -1,14 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
-// Schriften lokal mitgeliefert (keine Anfragen an Google-Server)
+// Barlow nur noch für die Silben unter den Noten: Die Breiten sind darauf abgestimmt (einsingen/zeichnen.ts)
 import '@fontsource/barlow/400.css'
-import '@fontsource/barlow/500.css'
 import '@fontsource/barlow/600.css'
-import '@fontsource/barlow-condensed/500.css'
-import '@fontsource/barlow-condensed/600.css'
-import '@fontsource/cormorant-garamond/600.css'
-import '@fontsource/cormorant-garamond/700.css'
+import './schriften.css'
 import './styles.css'
 
 import App from './App'

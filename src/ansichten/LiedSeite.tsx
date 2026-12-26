@@ -1,22 +1,29 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Kopf, Zurueck } from '../bausteine'
+import { Seite, Teil } from '../bausteine'
 import { kennung, STATUS_TEXT, useDaten, type Hinweis, type HinweisArt, type Lied } from '../daten'
-import { ausIso, ereignisAusId, ereignisTitel, heute, iso, kurzDatum, type Ereignis } from '../kalender'
+import { ausIso, ereignisAusId, ereignisseDerWoche, heute, iso, kurzDatum, montagVon, plusTage, tagKurz, terminKurz, terminName, type Ereignis } from '../kalender'
 import { useMeldung } from '../meldung'
 import { useNav } from '../navigation'
-import { Noten, Plus, Runter, Teilen, Datei } from '../symbole'
+import { Haken, Noten, Plus, Runter, Teilen, Datei } from '../symbole'
 import { ART_KLASSE, ART_TEXT, ARTEN } from './hinweise'
 import { DateiKnopf } from './NotenWahl'
 import { usePdfTeilen } from './pdfTeilen'
 
-// Lied-Seite: Angaben zum Lied, Status ändern, Noten öffnen, gesungen am, Hinweise.
-// Schwierigkeit und Thema sind fest eingestellt und hier nur zu sehen.
+// Lied-Seite. Auf der Bühne: Titel, Noten öffnen und das Lied gleich für die nächsten Termine eintragen.
+// Auf dem Blatt: Hinweise, Angaben (Status, Dirigent, Klavier lassen sich ändern), wie oft gesungen.
 // Lieder außerhalb des Liederbuchs (ZD/ZR): Noten hochladen, ersetzen, entfernen; Lied ganz löschen.
 
 /** So viele Tage stehen unter „Gesungen am“, bis man alle aufklappt */
 const LETZTE = 6
 
-const ZURUECK_TEXT: Record<string, string> = { woche: 'Wochenplan', lieder: 'Lieder', menue: 'Menü', uebung: 'Übung', erklaerung: 'Erklärung' }
+const ZURUECK_TEXT: Record<string, string> = {
+  woche: 'Wochenplan',
+  lieder: 'Lieder',
+  menue: 'Menü',
+  ueberblick: 'Überblick',
+  uebung: 'Übung',
+  erklaerung: 'Erklärung',
+}
 
 export default function LiedSeite({ id }: { id: number }) {
   const nav = useNav()
@@ -25,18 +32,11 @@ export default function LiedSeite({ id }: { id: number }) {
   const lied = daten.lieder.get(id)
   const teilen = usePdfTeilen()
   const [alleTage, setAlleTage] = useState(false)
+  const [eintragen, setEintragen] = useState(false)
+  const zurueck = (nav.vorher && ZURUECK_TEXT[nav.vorher.v]) ?? 'Zurück'
 
-  if (!lied) {
-    return (
-      <>
-        <Zurueck text="Zurück" />
-        <p className="note">{daten.stand.art === 'laedt' ? 'Lädt …' : 'Lied nicht gefunden.'}</p>
-      </>
-    )
-  }
+  if (!lied) return <Seite zurueck={zurueck} titel={daten.stand.art === 'laedt' ? 'Lädt …' : 'Lied nicht gefunden'} />
 
-  const anzahl = daten.statistik.anzahl.get(id) ?? 0
-  const zuletzt = daten.statistik.zuletzt.get(id)
   const thema = daten.themen.find((t) => t.id === lied.kategorie_id)
   const termine = daten.ereignisIds
     .filter((eid) => daten.proEreignis.get(eid)?.includes(id))
@@ -49,9 +49,8 @@ export default function LiedSeite({ id }: { id: number }) {
     lied.buchseite_von == null
       ? ''
       : lied.buchseite_bis && lied.buchseite_bis > lied.buchseite_von
-        ? `Buchseiten ${lied.buchseite_von}–${lied.buchseite_bis}`
-        : `Buchseite ${lied.buchseite_von}`
-  const herkunft = lied.im_buch ? `${lied.sprache === 'R' ? 'Russisch' : 'Deutsch'} · Nr. ${lied.nummer}` : `Zettel · ${kennung(lied)}`
+        ? `Seiten ${lied.buchseite_von}–${lied.buchseite_bis}`
+        : `Seite ${lied.buchseite_von}`
 
   async function statusAendern(status: string) {
     if (await daten.aendereLied(id, { status })) zeige(`Status: ${STATUS_TEXT[status] ?? status}`)
@@ -66,103 +65,204 @@ export default function LiedSeite({ id }: { id: number }) {
   }
 
   return (
-    <>
-      <Zurueck text={(nav.vorher && ZURUECK_TEXT[nav.vorher.v]) ?? 'Zurück'} />
-      <Kopf eyebrow={herkunft} titel={lied.titel} klein />
+    <Seite
+      zurueck={zurueck}
+      vor={kennung(lied)}
+      titel={lied.titel}
+      unter={[lied.im_buch ? (lied.sprache === 'R' ? 'Russisch' : 'Deutsch') : 'Zettel', thema?.name, seiten].filter(Boolean).join(', ')}
+      buehne={
+        <>
+          <div className="btnrow">
+            {lied.noten_pfad && (
+              <button className="primary kurz" type="button" onClick={() => nav.geh({ v: 'noten', titel: kennung(lied), lieder: [id] })}>
+                <Noten size={20} />
+                Noten
+              </button>
+            )}
+            <button className="ghost" type="button" style={{ minHeight: 48 }} aria-expanded={eintragen} onClick={() => setEintragen(!eintragen)}>
+              {eintragen ? <Haken size={18} /> : <Plus size={18} />}
+              {eintragen ? 'Fertig' : 'Eintragen'}
+            </button>
+            {lied.noten_pfad && (
+              <button className="rundbtn" type="button" aria-label="Noten als PDF öffnen oder teilen" title="Noten als PDF öffnen oder teilen" onClick={() => void teilen(lied)}>
+                <Teilen />
+              </button>
+            )}
+          </div>
+          {eintragen && <Eintragen lied={lied} />}
+        </>
+      }
+    >
+      <Hinweise liedId={id} />
 
-      <dl className="facts">
-        <div>
-          <dt>Status</dt>
-          <dd>
-            <span className="selectbox">
-              <span>{STATUS_TEXT[lied.status] ?? lied.status}</span>
-              <Runter />
-              <select aria-label="Status" value={lied.status} onChange={(e) => statusAendern(e.target.value)}>
-                {Object.entries(STATUS_TEXT).map(([k, t]) => (
-                  <option key={k} value={k}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-            </span>
-          </dd>
-        </div>
-        <div>
-          <dt>Schwierigkeit</dt>
-          <dd>{lied.schwierigkeit ? `${lied.schwierigkeit} von 5` : <span className="later">nicht angegeben</span>}</dd>
-        </div>
-        <div>
-          <dt>Thema</dt>
-          <dd>{thema ? thema.name : <span className="later">noch nicht zugeordnet</span>}</dd>
-        </div>
-        <div>
-          <dt>Dirigent</dt>
-          <dd>
-            <PersonAuswahl
-              name="Dirigent"
-              wert={lied.dirigent_id}
-              personen={daten.dirigenten}
-              onWahl={(w) => personAendern('dirigent_id', w)}
-            />
-          </dd>
-        </div>
-        <div>
-          <dt>Klavier</dt>
-          <dd>
-            <PersonAuswahl
-              name="Klavierspieler"
-              wert={lied.klavierspieler_id}
-              personen={daten.klavierspieler}
-              onWahl={(w) => personAendern('klavierspieler_id', w)}
-            />
-          </dd>
-        </div>
-        <div>
-          <dt>Gesungen, 12 Monate</dt>
-          <dd>
-            <span className={`lbl c${Math.min(anzahl, 5)}`}>{anzahl}</span>
-            <span className="later">{zuletzt ? `zuletzt ${kurzDatum(ausIso(zuletzt), true)}` : 'noch nicht'}</span>
-          </dd>
-        </div>
-      </dl>
+      <Teil titel="Angaben">
+        <dl className="angaben">
+          <div>
+            <dt>Status</dt>
+            <dd>
+              <span className="selectbox">
+                <span>{STATUS_TEXT[lied.status] ?? lied.status}</span>
+                <Runter />
+                <select aria-label="Status" value={lied.status} onChange={(e) => statusAendern(e.target.value)}>
+                  {Object.entries(STATUS_TEXT).map(([k, t]) => (
+                    <option key={k} value={k}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            </dd>
+          </div>
+          <div>
+            <dt>Dirigent</dt>
+            <dd>
+              <PersonAuswahl name="Dirigent" wert={lied.dirigent_id} personen={daten.dirigenten} onWahl={(w) => personAendern('dirigent_id', w)} />
+            </dd>
+          </div>
+          <div>
+            <dt>Klavier</dt>
+            <dd>
+              <PersonAuswahl
+                name="Klavierspieler"
+                wert={lied.klavierspieler_id}
+                personen={daten.klavierspieler}
+                onWahl={(w) => personAendern('klavierspieler_id', w)}
+              />
+            </dd>
+          </div>
+          <div>
+            <dt>Schwierigkeit</dt>
+            <dd>{lied.schwierigkeit ? `${lied.schwierigkeit} von 5` : <span className="later">nicht angegeben</span>}</dd>
+          </div>
+          {!thema && (
+            <div>
+              <dt>Thema</dt>
+              <dd>
+                <span className="later">nicht zugeordnet</span>
+              </dd>
+            </div>
+          )}
+        </dl>
+      </Teil>
 
-      {lied.noten_pfad && (
-        <div className="noten-knoepfe">
-          <button className="primary links" type="button" onClick={() => nav.geh({ v: 'noten', titel: kennung(lied), lieder: [id] })}>
-            <Noten />
-            <span>Noten öffnen</span>
-            {seiten && <span className="sub">{seiten}</span>}
-          </button>
-          <button className="textbtn light" type="button" onClick={() => void teilen(lied)}>
-            <Teilen />
-            PDF öffnen oder teilen
-          </button>
-        </div>
-      )}
       {!lied.im_buch && <ZettelNoten lied={lied} />}
 
+      <Gesungen liedId={id} />
+
       {geplant.length > 0 && (
-        <section className="section">
-          <h3>Geplant</h3>
+        <Teil titel="Geplant">
           <Tage termine={geplant} />
-        </section>
+        </Teil>
       )}
       {gesungenAm.length > 0 && (
-        <section className="section">
-          <h3>Gesungen am</h3>
+        <Teil titel="Gesungen am">
           <Tage termine={alleTage ? gesungenAm : gesungenAm.slice(0, LETZTE)} />
           {gesungenAm.length > LETZTE && (
             <button className="textbtn light" type="button" onClick={() => setAlleTage(!alleTage)}>
               {alleTage ? 'Weniger anzeigen' : `Alle anzeigen (${gesungenAm.length})`}
             </button>
           )}
-        </section>
+        </Teil>
       )}
 
-      <Hinweise liedId={id} />
-
       {!lied.im_buch && <LiedLoeschen lied={lied} />}
-    </>
+    </Seite>
+  )
+}
+
+/** Das Lied ohne Umweg über den Wochenplan eintragen: die Termine dieser und der nächsten Woche mit einem Knopf je Termin */
+function Eintragen({ lied }: { lied: Lied }) {
+  const daten = useDaten()
+  const zeige = useMeldung()
+  const tag = iso(heute())
+  const montag = montagVon(heute())
+  const termine = [...ereignisseDerWoche(montag), ...ereignisseDerWoche(plusTage(montag, 7))].filter((e) => e.iso >= tag)
+
+  async function umschalten(ev: Ereignis, drin: boolean) {
+    const name = `${kennung(lied)}: ${terminKurz(ev)}`
+    if (!drin) {
+      if (await daten.eintragen(ev, lied.id)) zeige(`${name} ${ev.art === 'pr' ? 'vorgemerkt' : 'eingetragen'}`)
+      return
+    }
+    const alter = await daten.entfernen(ev, lied.id)
+    if (alter) zeige(`${name} entfernt`, { aktion: { text: 'Rückgängig', tun: () => void daten.wiederherstellen(alter) } })
+  }
+
+  return (
+    <ul className="list" aria-label="Termine">
+      {termine.map((ev) => {
+        const drin = (daten.proEreignis.get(ev.id) ?? []).includes(lied.id)
+        const belegt = drin ? undefined : daten.schonInDerWoche(ev, lied.id)
+        const nichtErlernt = !drin && ev.art === 'gd' && lied.status !== 'erlernt'
+        const anzahl = (daten.proEreignis.get(ev.id) ?? []).length
+        const lage = belegt
+          ? `schon ${terminKurz(belegt)} eingetragen`
+          : nichtErlernt
+            ? 'noch nicht erlernt'
+            : anzahl === 0
+              ? 'noch kein Lied'
+              : anzahl === 1
+                ? '1 Lied'
+                : `${anzahl} Lieder`
+        return (
+          <li key={ev.id} className={'row' + (belegt || nichtErlernt ? ' dim' : '')}>
+            <span className="main">
+              <span className="title">{terminName(ev)}</span>
+              <span className="meta">
+                {tagKurz(ev.datum)}, {lage}
+              </span>
+            </span>
+            {!belegt && !nichtErlernt && (
+              <button
+                className={'addbtn' + (drin ? ' done' : '')}
+                type="button"
+                aria-pressed={drin}
+                aria-label={`${terminName(ev)}, ${tagKurz(ev.datum)}: ${drin ? 'wieder entfernen' : ev.art === 'pr' ? 'vormerken' : 'eintragen'}`}
+                onClick={() => void umschalten(ev, drin)}
+              >
+                {drin ? <Haken /> : <Plus size={18} />}
+              </button>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/** Die Zählung groß: je Quartal ein Balken, darunter, wann das älteste herausfällt (nur wenn es etwas ändert) */
+function Gesungen({ liedId }: { liedId: number }) {
+  const { statistik } = useDaten()
+  const n = statistik.anzahl.get(liedId) ?? 0
+  const zuletzt = statistik.zuletzt.get(liedId)
+  const je = statistik.jeQuartal.get(liedId) ?? statistik.quartale.map(() => 0)
+  const hoechstens = Math.max(4, ...je)
+  const laufend = statistik.quartale[statistik.quartale.length - 1]
+  const wechsel = plusTage(ausIso(laufend.bis), 1)
+  return (
+    <Teil
+      titel={n === 0 ? 'In drei Quartalen nicht gesungen' : `In drei Quartalen ${n}-mal gesungen`}
+    >
+      <div className="quartale">
+        {statistik.quartale.map((q, i) => (
+          <div key={q.von} className={'quartal' + (je[i] ? '' : ' leer') + (q === laufend ? ' laeuft' : '')}>
+            <div className="quartal-flaeche">
+              <b>{je[i]}</b>
+              <i style={{ height: je[i] ? 6 + (je[i] / hoechstens) * 38 : 2 }} />
+            </div>
+            <span>{q.name}</span>
+          </div>
+        ))}
+      </div>
+      <p className="note" style={{ marginTop: 8 }}>
+        {zuletzt ? `Zuletzt am ${kurzDatum(ausIso(zuletzt), true).replace(/\.?$/, '.')} ` : 'Noch nie gesungen. '}
+        {je[0] > 0 && (
+          <>
+            Ab dem {kurzDatum(wechsel, true)} zählt <span style={{ whiteSpace: 'nowrap' }}>{statistik.quartale[0].name}</span> nicht mehr mit.
+          </>
+        )}
+      </p>
+    </Teil>
   )
 }
 
@@ -172,8 +272,12 @@ function Tage({ termine }: { termine: Ereignis[] }) {
     <ul className="history">
       {termine.map((e) => (
         <li key={e.id}>
-          {ereignisTitel(e)}
-          {e.datum.getFullYear() !== heute().getFullYear() ? ` ${e.datum.getFullYear()}` : ''}
+          <span>
+            {tagKurz(e.datum)}
+            {e.datum.getFullYear() !== heute().getFullYear() ? e.datum.getFullYear() : ''}
+          </span>
+          {/* Der Wochentag steht schon beim Datum */}
+          {e.name.replace(/^Gottesdienst /, '')}
         </li>
       ))}
     </ul>
@@ -356,7 +460,7 @@ function Hinweise({ liedId }: { liedId: number }) {
   async function setzeGeschlossen(h: Hinweis, geschlossen: boolean) {
     if (!(await daten.hinweisAendern(h.id, { geschlossen }))) return
     if (geschlossen) {
-      zeige('Hinweis geschlossen', { aktion: { text: 'Rückgängig', tun: () => void daten.hinweisAendern(h.id, { geschlossen: false }) } })
+      zeige('Hinweis erledigt', { aktion: { text: 'Rückgängig', tun: () => void daten.hinweisAendern(h.id, { geschlossen: false }) } })
     } else zeige('Hinweis wieder geöffnet')
   }
 
@@ -364,16 +468,17 @@ function Hinweise({ liedId }: { liedId: number }) {
   const geschlossen = hinweise.filter((h) => h.geschlossen)
 
   return (
-    <section className="hinweise" aria-label="Hinweise">
-      <div className="secthead">
-        <h2>Hinweise</h2>
-        {!formular && (
+    <Teil
+      titel="Hinweise"
+      rechts={
+        !formular && (
           <button className="textbtn" type="button" onClick={() => setFormular({ modus: 'neu' })}>
             <Plus size={18} />
             Neu
           </button>
-        )}
-      </div>
+        )
+      }
+    >
       {formular?.modus === 'neu' && (
         <HinweisFormular entwurf={`neu-${liedId}`} onSpeichern={speichern} onAbbrechen={() => setFormular(null)} />
       )}
@@ -398,12 +503,12 @@ function Hinweise({ liedId }: { liedId: number }) {
       )}
       {geschlossen.length > 0 && (
         <button className="textbtn light" type="button" onClick={() => setZeigeGeschlossene(!zeigeGeschlossene)}>
-          {zeigeGeschlossene ? 'Geschlossene ausblenden' : `Geschlossene anzeigen (${geschlossen.length})`}
+          {zeigeGeschlossene ? 'Erledigte ausblenden' : `Erledigte anzeigen (${geschlossen.length})`}
         </button>
       )}
       {zeigeGeschlossene &&
         geschlossen.map((h) => <HinweisKarte key={h.id} h={h} onWiederOeffnen={() => setzeGeschlossen(h, false)} />)}
-    </section>
+    </Teil>
   )
 }
 
@@ -423,7 +528,7 @@ function HinweisKarte({
       <div className="notetop">
         <span className={`tag ${ART_KLASSE[h.art] ?? 'notiz'}`}>
           {ART_TEXT[h.art] ?? h.art}
-          {h.geschlossen ? ' · geschlossen' : ''}
+          {h.geschlossen ? ', erledigt' : ''}
         </span>
         <span className="note">{kurzDatum(ausIso(h.datum), true)}</span>
       </div>
@@ -436,7 +541,7 @@ function HinweisKarte({
         ) : (
           <>
             <button className="ghost" type="button" onClick={onSchliessen}>
-              Schließen
+              Erledigt
             </button>
             {onBearbeiten && (
               <button className="ghost plain" type="button" onClick={onBearbeiten}>

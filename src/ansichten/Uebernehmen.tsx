@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Kopf, Zurueck } from '../bausteine'
+import { Seite } from '../bausteine'
 import { gottesdienstRang, kennung, liederInGottesdiensten, useDaten } from '../daten'
-import { ereignisAusId, ereignisseDerWoche, ereignisTitel, kurzDatum, montagVon, terminKurz } from '../kalender'
+import { ereignisAusId, ereignisseDerWoche, kurzDatum, montagVon, tagKurz, terminKurz, terminName } from '../kalender'
 import { useMeldung } from '../meldung'
 import { useNav } from '../navigation'
 
@@ -57,13 +57,14 @@ export default function Uebernehmen({ evId }: { evId: string }) {
     }
   }
 
+  const neu = gewaehlt.size
   return (
-    <>
-      <Zurueck text="Wochenplan" />
-      <Kopf eyebrow={ereignisTitel(ev)} titel="Aus der Probe übernehmen" klein />
-      <p className="note">
-        {probe ? `Lieder der Probe vom ${kurzDatum(probe.datum)}` : 'Lieder der Probe.'} Wähle aus, was gesungen wird.
-      </p>
+    <Seite
+      zurueck="Wochenplan"
+      vor={`${terminName(ev)}, ${tagKurz(ev.datum)}`}
+      titel="Aus der Probe übernehmen"
+      unter={probe ? `Was aus der Probe vom ${kurzDatum(probe.datum)} wird gesungen?` : 'Was wird gesungen?'}
+    >
       <form onSubmit={absenden}>
         <div>
           {anzeige.map((id) => {
@@ -96,10 +97,10 @@ export default function Uebernehmen({ evId }: { evId: string }) {
             )
           })}
         </div>
-        <button className="primary" type="submit" disabled={laeuft} style={{ marginTop: 12 }}>
-          {laeuft ? 'Übernehme …' : 'Übernehmen'}
+        <button className="primary" type="submit" disabled={laeuft} style={{ marginTop: 24 }}>
+          {laeuft ? 'Übernehme …' : neu === 0 ? 'Übernehmen' : neu === 1 ? '1 Lied übernehmen' : `${neu} Lieder übernehmen`}
         </button>
       </form>
-    </>
+    </Seite>
   )
 }

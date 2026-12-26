@@ -8,7 +8,7 @@ const basis = (size: number) => ({
   viewBox: '0 0 24 24',
   fill: 'none',
   stroke: 'currentColor',
-  strokeWidth: 1.8,
+  strokeWidth: 1.6,
   strokeLinecap: 'round' as const,
   strokeLinejoin: 'round' as const,
   'aria-hidden': true,
@@ -154,6 +154,15 @@ export function PfeilRunter({ size = 18 }: Props) {
   return (
     <svg {...basis(size)} strokeWidth={2}>
       <path d="M12 5v14M6 13l6 6 6-6" />
+    </svg>
+  )
+}
+
+/** Überblick: drei Balken wie bei der Zählung */
+export function Balken({ size = 22 }: Props) {
+  return (
+    <svg {...basis(size)}>
+      <path d="M6 20v-6M12 20V9M18 20V4" strokeWidth={3.2} strokeLinecap="butt" />
     </svg>
   )
 }

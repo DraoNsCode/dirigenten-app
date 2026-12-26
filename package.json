@@ -12,9 +12,11 @@
     "demo:fertig": "vite build --mode demo --outDir dist-demo && vite preview --mode demo --outDir dist-demo"
   },
   "dependencies": {
+    "@fontsource/atkinson-hyperlegible": "^5.3.1",
     "@fontsource/barlow": "^5.2.0",
-    "@fontsource/barlow-condensed": "^5.2.0",
-    "@fontsource/cormorant-garamond": "^5.2.0",
+    "@fontsource/eb-garamond": "^5.3.1",
+    "@fontsource/figtree": "^5.3.1",
+    "@fontsource/golos-text": "^5.3.1",
     "@supabase/supabase-js": "~2.118.0",
     "abcjs": "~6.6.2",
     "jspdf": "~4.2.1",
