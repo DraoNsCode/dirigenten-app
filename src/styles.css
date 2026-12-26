@@ -72,6 +72,19 @@ h3 { font-size: 1.22rem; line-height: 1.2; }
 ul, ol { margin: 0; padding: 0; list-style: none; }
 b, strong { font-weight: 700; }
 
+/* ---------- Oberer Rand auf dem iPhone ---------- */
+/* Ab iOS 26 legt das System in Apps vom Home-Bildschirm eine Unschärfe über den oberen Rand. Sie reicht etwa 40 Punkte unter die
+   Statusleiste, also über die oberste Zeile jeder Ansicht. Kein Meta-Tag schaltet sie ab. iOS lässt sie nur weg und füllt die
+   Statusleiste mit einer Farbe, wenn es 4 Punkte unter dem oberen Rand ein festes Element findet, das (fast) so breit wie die
+   Seite und höher als 10 Punkte ist und eine deckende Hintergrundfarbe hat. Das ist dieser Streifen. Er ist unsichtbar: Der
+   Hintergrund ist auf Text beschnitten, den es nicht gibt. Er muss über allem liegen, auch über Notenmappe und Folienansicht.
+   Regeln und Belege: github.com/rexdotsh/ios-pwa-top-blur */
+.oberkante {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100; height: 12px; pointer-events: none;
+  background-color: var(--nacht); -webkit-background-clip: text; background-clip: text;
+}
+body:has(.folien-ansicht, .mappe) .oberkante { background-color: #101c3c; }
+
 /* ---------- Rahmen: Band, Leiste, Ansicht ---------- */
 .rahmen { height: 100%; height: 100dvh; display: flex; flex-direction: column; background: var(--nacht); }
 .app { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; position: relative; }
