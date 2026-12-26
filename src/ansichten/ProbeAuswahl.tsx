@@ -110,9 +110,7 @@ export default function ProbeAuswahl({ fest }: { fest?: boolean }) {
                     </button>
                     {p.f && p.folie && (
                       <span className="meta">
-                        <span>{p.f.phase}</span>
-                        <span>{einheitName(p.f, p.w.einheit)}</span>
-                        {gleich[i] && <span>gleiche Folie wie davor</span>}
+                        {[p.f.phase, einheitName(p.f, p.w.einheit), gleich[i] && 'gleiche Folie wie davor'].filter(Boolean).join(' · ')}
                       </span>
                     )}
                   </div>

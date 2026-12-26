@@ -155,7 +155,9 @@ export const wochenMonat = (montag: Date) => {
 }
 
 /** „21.–27. Dezember“, „28. Dezember – 3. Januar“ */
-export const wochenSpanne = (montag: Date) => wochenTitel(montag).replace(/^Woche /, '')
+export const wochenSpanne = (montag: Date) =>
+  // Wird es eng, bricht die Zeile nur hinter dem Strich um
+  wochenTitel(montag).replace(/^Woche /, '').replace(/(\d\.) /g, '$1\u00a0').replace(' –', '\u00a0–')
 
 /** Namen der besonderen Tage einer Woche (Feiertage, Palm-, Oster-, Pfingstsonntag) */
 export function besondereTage(montag: Date): string[] {

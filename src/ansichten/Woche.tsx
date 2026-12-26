@@ -141,8 +141,8 @@ export default function Woche() {
         {bereit && (
           <>
             {kommt.length > 0 && <div>{kommt.map((ev) => termin(ev))}</div>}
-            {war.length > 0 && (
-              <div className="th-klappen">
+            <div className="th-klappen">
+              {war.length > 0 && (
                 <section className="th-klappe">
                   <button className="th-klappenkopf" type="button" aria-expanded={warOffen} onClick={() => setWarOffen(!warOffen)}>
                     <span className="th-klappentitel">Schon gewesen</span>
@@ -151,15 +151,17 @@ export default function Woche() {
                   </button>
                   {warOffen && <div className="klapp-liste">{war.map((ev) => termin(ev))}</div>}
                 </section>
+              )}
+              <div className="th-klappe">
+                <button className="listbtn" type="button" onClick={() => nav.setWoche(nav.woche + 1)}>
+                  <span className="main">
+                    <span className="title">{wochenWort(nav.woche + 1)}</span>
+                    <span className="meta">{wochenSpanne(naechste)}</span>
+                  </span>
+                  <Rechts size={18} />
+                </button>
               </div>
-            )}
-            <button className="weiter" type="button" onClick={() => nav.setWoche(nav.woche + 1)}>
-              <span className="main">
-                <span className="title">{wochenWort(nav.woche + 1)}</span>
-                <span className="meta">{wochenSpanne(naechste)}</span>
-              </span>
-              <Rechts size={20} />
-            </button>
+            </div>
             <p className="note">
               {fingerGeraet()
                 ? 'Wischen wechselt die Woche. Lange drücken verschiebt ein Lied.'

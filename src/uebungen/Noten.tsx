@@ -3,6 +3,7 @@ import type { TuneObject } from 'abcjs'
 import { MAX_SCHRITT, MIN_SCHRITT, istRhythmus, schlag, schritteText, sequenzSchritte, stimmen, taktwechsel, tonartName } from './abc'
 import { metronom, metronomTakte, spielen, stoppen, stoppenWenn, type Ereignis, type Marke } from './klang'
 import type { Notenblock } from './typen'
+import { Minus, Plus } from '../symbole'
 
 // Ein Notenblock: Noten zeichnen (abcjs), transponieren, Ansicht für Männerstimmen,
 // anhören mit Notenmarkierung, Ausgangston, Sequenz und Metronom.
@@ -341,7 +342,7 @@ export default function Noten({ block, ueberschrift }: { block: Notenblock; uebe
               disabled={schritte <= MIN_SCHRITT}
               onClick={() => setSchritte((s) => s - 1)}
             >
-              −
+              <Minus size={18} />
             </button>
             <span className="tonart" aria-live="polite">
               <strong>{tonartName(block.abc, durchgang ? durchgang.k : schritte) || 'Tonart'}</strong>
@@ -354,7 +355,7 @@ export default function Noten({ block, ueberschrift }: { block: Notenblock; uebe
               disabled={schritte >= MAX_SCHRITT}
               onClick={() => setSchritte((s) => s + 1)}
             >
-              +
+              <Plus size={18} />
             </button>
           </div>
         )}

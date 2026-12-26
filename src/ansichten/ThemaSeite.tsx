@@ -39,8 +39,8 @@ export default function ThemaSeite({ id, fest }: { id: string; fest?: boolean })
               <li key={i}>
                 <span className="th-zeichen">{e.zeichen}</span>
                 <button className="th-verweis" type="button" onClick={() => oeffne(e.familie)}>
-                  <Rechts size={16} />
                   {d.familie.get(e.familie)?.name ?? e.familie}
+                  <Rechts size={16} />
                 </button>
               </li>
             ))}
@@ -58,6 +58,7 @@ export default function ThemaSeite({ id, fest }: { id: string; fest?: boolean })
                     <span className="title">{f.name}</span>
                     <span className="meta ein-ziel">{f.grund.ziel}</span>
                   </span>
+                  <Rechts size={18} />
                 </button>
               </li>
             ))}

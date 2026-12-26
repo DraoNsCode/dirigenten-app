@@ -6,7 +6,7 @@ import { useInhalt } from '../themen/daten'
 import { useThemenAuswahl } from '../themen/auswahl'
 import { gewaehltText } from '../themen/folie'
 import { Ladezustand, ThemenLeiste } from '../themen/Teile'
-import { Rechts } from '../symbole'
+import { Runter } from '../symbole'
 import type { Familie } from '../themen/typen'
 
 // Reiter „Folien“ (Daniel, 18.11.2026): möglichst schnelles und übersichtliches Auswählen und Export der Probenfolien.
@@ -85,9 +85,9 @@ function ThemaGruppe({
   return (
     <section className={'fo-thema' + (offen ? ' offen' : '')}>
       <button type="button" className="fo-themakopf" aria-expanded={offen} aria-controls={listeId} onClick={() => umschalten(id)}>
-        <Rechts size={16} />
         <span className="fo-themaname">{name}</span>
         {n > 0 && <span className="fo-zahl">{n} ausgewählt</span>}
+        <Runter size={16} />
       </button>
       {offen && (
         <ul className="list" id={listeId}>
