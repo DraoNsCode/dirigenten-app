@@ -1,27 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { pdfOeffnen } from '../pdf'
 import { Kreuz } from '../symbole'
 
 // Folienansicht fürs Handy: zeigt das exportierte PDF in der App, eine Folie unter der anderen.
 // iPhone-Web-Apps auf dem Home-Bildschirm öffnen erzeugte Dateien über Links oft nicht; deshalb zeichnet
-// pdf.js (Mozilla) die Seiten hier selbst. pdf.js wird erst beim Öffnen geladen (legacy-Ausgabe, auch für ältere iPhones).
+// pdf.js die Seiten hier selbst (siehe pdf.ts).
 // Daniel, 11.11.2026: Weg A, keine Ablage in Supabase.
-
-type Pdfjs = typeof import('pdfjs-dist/legacy/build/pdf.mjs')
-
-let pdfjsLaden: Promise<Pdfjs> | null = null
-function ladePdfjs(): Promise<Pdfjs> {
-  pdfjsLaden ??= (async () => {
-    const [pdfjs, worker] = await Promise.all([
-      import('pdfjs-dist/legacy/build/pdf.mjs'),
-      import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
-    ])
-    pdfjs.GlobalWorkerOptions.workerSrc = worker.default
-    return pdfjs
-  })()
-  pdfjsLaden.catch(() => (pdfjsLaden = null))
-  return pdfjsLaden
-}
 
 type Stand = { art: 'laedt' } | { art: 'bereit'; n: number } | { art: 'fehler'; text: string }
 
@@ -32,15 +17,13 @@ export default function FolienAnsicht({ datei, titel, onSchliessen }: { datei: B
   // Seiten zeichnen: so breit, dass sie auch quer gehalten scharf bleiben
   useEffect(() => {
     let aktiv = true
-    let aufgabe: ReturnType<Pdfjs['getDocument']> | null = null
+    let schliessen = () => {}
     ;(async () => {
       try {
-        const pdfjs = await ladePdfjs()
-        const daten = new Uint8Array(await datei.arrayBuffer())
-        if (!aktiv) return
-        aufgabe = pdfjs.getDocument({ data: daten })
-        const pdf = await aufgabe.promise
-        if (!aktiv) return
+        const offen = await pdfOeffnen(await datei.arrayBuffer())
+        if (!aktiv) return offen.schliessen()
+        schliessen = offen.schliessen
+        const { pdf } = offen
         setStand({ art: 'bereit', n: pdf.numPages })
         const ziel = seiten.current
         if (!ziel) return
@@ -64,7 +47,7 @@ export default function FolienAnsicht({ datei, titel, onSchliessen }: { datei: B
     })()
     return () => {
       aktiv = false
-      void (aufgabe as ReturnType<Pdfjs['getDocument']> | null)?.destroy()
+      schliessen()
     }
   }, [datei])
 

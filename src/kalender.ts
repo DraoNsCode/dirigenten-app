@@ -37,6 +37,12 @@ export function kurzDatum(d: Date, mitJahrWennAnders = false) {
   return mitJahrWennAnders && d.getFullYear() !== heute().getFullYear() ? s + d.getFullYear() : s
 }
 
+/** „heute, 14:05“ oder „25.12., 9:30“ */
+export function zeitpunkt(ms: number) {
+  const d = new Date(ms)
+  return `${iso(d) === iso(heute()) ? 'heute' : kurzDatum(d, true)}, ${d.getHours()}:${pad(d.getMinutes())}`
+}
+
 const osterCache = new Map<number, Date>()
 /** Ostersonntag nach der Gaußschen Osterformel (gregorianisch) */
 export function ostersonntag(y: number): Date {

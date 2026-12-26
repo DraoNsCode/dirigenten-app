@@ -181,9 +181,17 @@ ul.list li { border-bottom: 1px solid var(--line-soft); }
 .toast {
   position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
   max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 20px; background: var(--toast-bg); color: var(--toast-fg);
-  font-size: 14px; font-weight: 500; box-shadow: 0 4px 16px rgba(0, 0, 0, .18); z-index: 20; opacity: 0; pointer-events: none; transition: opacity .2s;
+  font-size: 14px; font-weight: 500; box-shadow: 0 4px 16px rgba(0, 0, 0, .18); z-index: 60; opacity: 0; pointer-events: none; transition: opacity .2s;
+  display: flex; align-items: center; gap: 4px; width: max-content;
 }
 .toast.show { opacity: 1; }
+/* Mit Knopf („Rückgängig“): nur solange sie zu sehen ist, nimmt die Meldung Tipper an */
+.toast.mit-aktion { padding: 0 6px 0 16px; min-height: 44px; }
+.toast.mit-aktion.show { pointer-events: auto; }
+.toast button {
+  flex-shrink: 0; min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: inherit; font-weight: 600; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px;
+}
 @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 .wischflaeche { display: flex; flex-direction: column; gap: 14px; min-height: 100%; }
 /* Inhalte der Ansicht nie zusammenstauchen, stattdessen scrollen */
@@ -680,3 +688,91 @@ button.th-stufenkopf { cursor: pointer; }
 .diese-woche { font-size: 13px; color: var(--label); font-weight: 600; }
 .wochen-stand { display: inline-flex; align-items: center; gap: 4px; color: var(--label); font-weight: 500; }
 .iconbtn[aria-pressed="true"] { background: var(--surface2); }
+
+/* ---------- Rahmen: Band oben (ohne Verbindung, neue Fassung), darunter die App ---------- */
+.rahmen { height: 100%; height: 100dvh; display: flex; flex-direction: column; }
+.rahmen > .app { width: 100%; height: auto; flex: 1; min-height: 0; }
+.band {
+  flex-shrink: 0; display: flex; align-items: center; justify-content: center; gap: 4px 12px; flex-wrap: wrap;
+  padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
+  background: var(--brand); color: var(--on-brand); font-size: 14px; font-weight: 500;
+}
+.band button {
+  min-height: 40px; padding: 0 4px; border: 0; background: transparent; color: inherit; font-weight: 600; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+/* Das Band deckt den oberen Rand (Statusleiste) schon ab */
+.band + .app .view, .band + .app .tabs.seite { padding-top: 16px; }
+
+.schalter { display: flex; align-items: flex-start; gap: 12px; padding: 6px 0; cursor: pointer; }
+.schalter input { width: 22px; height: 22px; margin: 0; flex-shrink: 0; accent-color: var(--brand); }
+.schalter .t { font-weight: 600; color: var(--ink); }
+.schalter .d { font-size: 14px; color: var(--muted); }
+progress { width: 100%; height: 6px; accent-color: var(--brand); }
+.geplant { color: var(--label); font-weight: 500; }
+.titelknopf { padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.noten-knoepfe { display: flex; flex-direction: column; gap: 2px; }
+.section > section { display: flex; flex-direction: column; }
+
+/* ---------- Notenmappe: Noten bildschirmfüllend zum Blättern, in beiden Farbschemata dunkel ---------- */
+.mappe {
+  position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; outline: none;
+  background: #0e1a35; color: #f7f2e7; color-scheme: dark;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+.mappe-kopf { flex-shrink: 0; display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 0 6px; }
+.mappe-knopf {
+  flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; height: 44px; padding: 0 8px;
+  border: 0; border-radius: 8px; background: transparent; color: inherit; font-weight: 600; font-size: 15px; cursor: pointer;
+}
+.mappe-knopf[aria-expanded="true"] { background: rgba(247, 242, 231, .16); }
+.mappe-knopf.rand { border: 1px solid rgba(247, 242, 231, .4); padding: 0 14px; }
+.mappe-titel { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.mappe-titel strong, .mappe-titel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mappe-titel strong { font-weight: 600; font-size: 16px; }
+.mappe-titel span { font-size: 13px; color: #c3cadb; }
+.mappe-buehne { position: relative; flex: 1; min-height: 0; }
+.mappe-band {
+  position: absolute; inset: 0; display: flex; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain;
+  scroll-snap-type: x mandatory; scrollbar-width: none;
+}
+.mappe-band::-webkit-scrollbar, .mappe-folie::-webkit-scrollbar { display: none; }
+.mappe-folie {
+  flex: 0 0 100%; width: 100%; height: 100%; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain;
+  scroll-snap-align: start; scroll-snap-stop: always; scrollbar-width: none;
+  display: flex; justify-content: center; align-items: safe center;
+}
+.mappe-folie.text { flex-direction: column; gap: 14px; padding: 24px; text-align: center; color: #c3cadb; }
+.mappe-folie.text p { margin: 0; max-width: 420px; }
+.mappe-folie.text .btnrow { justify-content: center; }
+.mappe-seite { flex-shrink: 0; background: #ffffff; }
+.mappe-seite + .mappe-seite { border-left: 1px solid #d5d8de; }
+.mappe-seite canvas { display: block; width: 100%; height: 100%; }
+/* Pfeile nur dort, wo eine Maus sie braucht; sonst wird gewischt oder an den Rand getippt */
+.mappe-pfeil {
+  position: absolute; top: 50%; transform: translateY(-50%); display: none; align-items: center; justify-content: center;
+  width: 48px; height: 72px; padding: 0; border: 0; border-radius: 8px; background: rgba(14, 26, 53, .55); color: #f7f2e7; cursor: pointer;
+}
+.mappe-pfeil.links { left: 8px; }
+.mappe-pfeil.rechts { right: 8px; }
+.mappe-pfeil:disabled { visibility: hidden; }
+@media (hover: hover) and (pointer: fine) {
+  .mappe-pfeil { display: flex; }
+  .mappe-pfeil:hover { background: #0e1a35; }
+  .mappe-knopf:hover { background: rgba(247, 242, 231, .12); }
+}
+.mappe-blende {
+  position: absolute; top: 0; right: 0; width: min(420px, 100%); max-height: 100%; overflow-y: auto; margin: 0; padding: 4px 0; list-style: none;
+  background: #1d3160; border-bottom-left-radius: 10px; box-shadow: 0 10px 28px rgba(0, 0, 0, .35);
+}
+.mappe-blende li + li { border-top: 1px solid rgba(247, 242, 231, .14); }
+.mappe-blende button {
+  width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border: 0; background: transparent;
+  color: inherit; text-align: left; cursor: pointer;
+}
+.mappe-blende button[aria-current="true"] { background: rgba(247, 242, 231, .12); box-shadow: inset 3px 0 0 var(--gold); }
+.mappe-blende .num { color: #e7cea4; }
+.mappe-blende .title { flex: 1; min-width: 0; color: inherit; }
+.mappe-blende .zusatz { flex-shrink: 0; font-size: 13px; color: #c3cadb; }
+ul.mappe-blende li { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px 16px; }
+ul.mappe-blende p { margin: 0; font-size: 15px; line-height: 1.4; white-space: pre-wrap; }

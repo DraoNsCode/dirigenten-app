@@ -12,6 +12,7 @@ import '@fontsource/cormorant-garamond/700.css'
 import './styles.css'
 
 import App from './App'
+import { fassungVerwalten } from './fassung'
 
 // Nach jeder Veröffentlichung haben nachgeladene Programmteile (z. B. der PDF-Export) neue Dateinamen;
 // die alten gibt es nicht mehr. Eine App, die vorher geöffnet wurde, findet sie dann nicht
@@ -43,3 +44,5 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+void fassungVerwalten()

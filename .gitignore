@@ -1,4 +1,6 @@
 node_modules/
 dist/
+dist-demo/
+*.tsbuildinfo
 *.local
 .DS_Store

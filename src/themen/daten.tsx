@@ -1,12 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { supabase } from '../supabase'
+import { alsJson, ausGeraet, ausNetz } from '../ablage'
 import { FORMATE, type Familie, type InhaltDatei, type Thema } from './typen'
 
 // Themen und Familien des Reiters „Übungen“: Der GitHub-Ablauf im privaten Repo dirigenten-app-uebungen lädt bei jeder
 // Änderung dirigenten-inhalt.json in den privaten Supabase-Speicher „uebungen“ (nur angemeldete Konten).
-// Geladen wird erst, wenn die Ansicht sie braucht; danach bleibt sie im Speicher der App.
+// Geladen wird erst, wenn die Ansicht sie braucht: sofort die letzte Fassung vom Gerät, dann die aktuelle.
 
-const SPEICHER = 'uebungen'
 const DATEI = 'dirigenten-inhalt.json'
 /** Nach so langer Abwesenheit wird beim Zurückkehren in die App neu geladen */
 const NEU_NACH_MS = 10 * 60_000
@@ -37,6 +36,14 @@ export function aufbereiten(datei: InhaltDatei): Inhalt {
   }
 }
 
+function pruefen(bytes: ArrayBuffer): Inhalt {
+  const datei = alsJson<InhaltDatei>(bytes)
+  if (!FORMATE.includes(datei.format)) {
+    throw new Error(`Die Themen haben das Format ${datei.format}, die App kennt ${FORMATE.join(' und ')}. Die App muss angepasst werden.`)
+  }
+  return aufbereiten(datei)
+}
+
 function fehlerText(err: unknown): { text: string; fehlt?: boolean } {
   const text = err instanceof Error ? err.message : ((err as { message?: string })?.message ?? String(err))
   return /not.?found|nicht gefunden/i.test(text) ? { text, fehlt: true } : { text }
@@ -52,13 +59,12 @@ export function InhaltProvider({ children }: { children: ReactNode }) {
     laeuft.current = true
     setStand((s) => (s.art === 'bereit' ? s : { art: 'laedt' }))
     try {
-      const { data, error } = await supabase.storage.from(SPEICHER).download(DATEI)
-      if (error) throw error
-      const datei = JSON.parse(await data.text()) as InhaltDatei
-      if (!FORMATE.includes(datei.format)) {
-        throw new Error(`Die Themen haben das Format ${datei.format}, die App kennt ${FORMATE.join(' und ')}. Die App muss angepasst werden.`)
+      if (!geladenUm.current) {
+        const da = await ausGeraet(DATEI)
+        // Passt die gespeicherte Fassung nicht mehr zur App, zählt nur die aus dem Netz
+        if (da) try { setStand({ art: 'bereit', d: pruefen(da) }) } catch { /* weiter mit dem Netz */ }
       }
-      setStand({ art: 'bereit', d: aufbereiten(datei) })
+      setStand({ art: 'bereit', d: pruefen(await ausNetz(DATEI)) })
       geladenUm.current = Date.now()
     } catch (err) {
       // Schon Geladenes bleibt stehen, wenn das Aktualisieren scheitert

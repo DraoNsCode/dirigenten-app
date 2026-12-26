@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "demo": "vite --mode demo",
+    "demo:fertig": "vite build --mode demo --outDir dist-demo && vite preview --mode demo --outDir dist-demo"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.2.0",
@@ -25,6 +28,7 @@
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "~6.1.2",
     "typescript": "~6.0.3",
-    "vite": "~8.3.5"
+    "vite": "~8.3.5",
+    "vitest": "~5.1.2"
   }
 }

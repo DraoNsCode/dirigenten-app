@@ -158,6 +158,26 @@ export function PfeilRunter({ size = 18 }: Props) {
   )
 }
 
+/** Neu laden */
+export function Neu({ size = 20 }: Props) {
+  return (
+    <svg {...basis(size)}>
+      <path d="M20 11a8 8 0 1 0-.6 4" />
+      <path d="M20 4.5V11h-6.5" />
+    </svg>
+  )
+}
+
+/** Weitergeben */
+export function Teilen({ size = 18 }: Props) {
+  return (
+    <svg {...basis(size)} strokeWidth={2}>
+      <path d="M12 15V4M7.5 8L12 3.5 16.5 8" />
+      <path d="M6 12H5v8.5h14V12h-1" />
+    </svg>
+  )
+}
+
 /** Übungen: aufgeschlagenes Buch */
 export function Buch({ size = 22 }: Props) {
   return (

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import type { Session } from '@supabase/supabase-js'
-import { supabase } from './supabase'
+import { gespeicherteAnmeldung, supabase } from './supabase'
 import Anmeldung from './Anmeldung'
 import Leiste, { type Reiter } from './Leiste'
 import { DatenProvider } from './daten'
@@ -17,7 +16,12 @@ import {
   type Navigation,
   type UebungenEinstellung,
 } from './navigation'
-import { heute, wochenAbstand } from './kalender'
+import { geraetLeeren } from './geraet'
+import { heute, montagVon, wochenAbstand } from './kalender'
+import { NotenProvider } from './noten'
+import { useTag } from './tag'
+import Zustand from './Zustand'
+import Notenmappe from './ansichten/Notenmappe'
 import Woche from './ansichten/Woche'
 import Suche from './ansichten/Suche'
 import Uebernehmen from './ansichten/Uebernehmen'
@@ -41,6 +45,8 @@ import ProbeAuswahl from './ansichten/ProbeAuswahl'
 import FolienListe from './ansichten/Folien'
 import { IST_IOS, useZurueckWischen, VERSATZ } from './wischen'
 
+type NotenAnsicht = Extract<Ansicht, { v: 'noten' }>
+
 const START: Record<Reiter, Ansicht> = {
   woche: { v: 'woche' },
   lieder: { v: 'lieder' },
@@ -63,37 +69,37 @@ const istEintrag = (x: unknown): x is VerlaufsEintrag => !!x && (x as VerlaufsEi
 const gleich = (a: Ansicht[], b: Ansicht[]) => JSON.stringify(a) === JSON.stringify(b)
 
 export default function App() {
-  // undefined = wird noch geprüft, null = nicht angemeldet
-  const [sitzung, setSitzung] = useState<Session | null | undefined>(undefined)
+  // E-Mail der Anmeldung, null = nicht angemeldet. Es zählt die auf dem Gerät gespeicherte Anmeldung: Ohne Verbindung
+  // lässt sie sich nicht erneuern, die App soll dann trotzdem mit dem Stand vom Gerät starten.
+  const [email, setEmail] = useState(gespeicherteAnmeldung)
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSitzung(data.session))
-    const { data } = supabase.auth.onAuthStateChange((_ereignis, session) => setSitzung(session))
+    const { data } = supabase.auth.onAuthStateChange((ereignis, session) => {
+      if (session) setEmail(session.user.email ?? '')
+      else if (ereignis === 'SIGNED_OUT' || gespeicherteAnmeldung() === null) {
+        setEmail(null)
+        if (ereignis === 'SIGNED_OUT') void geraetLeeren()
+      }
+    })
     return () => data.subscription.unsubscribe()
   }, [])
 
-  if (sitzung === undefined) {
-    return (
-      <div className="app">
-        <div className="laden">Lädt …</div>
-      </div>
-    )
-  }
-
-  if (!sitzung) return <Anmeldung />
+  if (email === null) return <Anmeldung />
 
   return (
     <MeldungProvider>
       <DatenProvider>
-        <SammlungProvider>
-          <AuswahlProvider>
-            <InhaltProvider>
-              <ThemenAuswahlProvider>
-                <Hauptansicht email={sitzung.user.email ?? ''} />
-              </ThemenAuswahlProvider>
-            </InhaltProvider>
-          </AuswahlProvider>
-        </SammlungProvider>
+        <NotenProvider>
+          <SammlungProvider>
+            <AuswahlProvider>
+              <InhaltProvider>
+                <ThemenAuswahlProvider>
+                  <Hauptansicht email={email} />
+                </ThemenAuswahlProvider>
+              </InhaltProvider>
+            </AuswahlProvider>
+          </SammlungProvider>
+        </NotenProvider>
       </DatenProvider>
     </MeldungProvider>
   )
@@ -107,6 +113,15 @@ function Hauptansicht({ email }: { email: string }) {
   const [woche, setWoche] = useState(0)
   const [lieder, setLieder] = useState<LiederEinstellung>(LIEDER_ANFANG)
   const [uebungen, setUebungen] = useState<UebungenEinstellung>(UEBUNGEN_ANFANG)
+
+  // Bleibt die App über einen Wochenwechsel offen: „Diese Woche“ geht mit, eine andere gewählte Woche bleibt stehen
+  const tag = useTag()
+  const montag = useRef(montagVon(heute()))
+  useLayoutEffect(() => {
+    const vergangen = wochenAbstand(heute(), montag.current)
+    montag.current = montagVon(heute())
+    if (vergangen) setWoche((w) => (w === 0 ? 0 : w - vergangen))
+  }, [tag])
 
   // Bereich, der beim erneuten Tippen auf den Reiter nach oben scrollt (schmal: die Ansicht, breit: die Liste links)
   const ansicht = useRef<HTMLElement>(null)
@@ -240,7 +255,10 @@ function Hauptansicht({ email }: { email: string }) {
   const layoutRef = useRef(layout)
   layoutRef.current = layout
   const { unterlage, rahmenRef, unterlageRef, schleierRef } = useZurueckWischen({
-    kannZurueck: () => layoutRef.current !== 'breit' && aktuell.current.stapel.length > 1,
+    kannZurueck: () => {
+      const s = aktuell.current.stapel
+      return layoutRef.current !== 'breit' && s.length > 1 && s[s.length - 1].v !== 'noten'
+    },
     ansicht,
     zurueck,
   })
@@ -298,16 +316,19 @@ function Hauptansicht({ email }: { email: string }) {
     if (detailRef.current) detailRef.current.scrollTop = w.detail
   }, [reiter])
 
-  const wurzel = stapel[0]
-  const oben = stapel[stapel.length - 1]
-  const detail = stapel.length > 1 ? oben : undefined
+  // Die Notenmappe liegt als oberste Ebene bildschirmfüllend über allem; darunter bleibt alles, wie es war
+  const mappe = stapel[stapel.length - 1].v === 'noten' ? (stapel[stapel.length - 1] as NotenAnsicht) : undefined
+  const sicht = useMemo(() => (mappe ? stapel.slice(0, -1) : stapel), [stapel, mappe])
+  const wurzel = sicht[0]
+  const oben = sicht[sicht.length - 1]
+  const detail = sicht.length > 1 ? oben : undefined
 
   const nav = useMemo<Navigation>(
     () => ({
       // Breit: eine neue Ansicht ersetzt die rechte Seite; sonst liegt sie auf dem Stapel
       geh: (a) => {
         const s = aktuell.current.stapel
-        if (!breit) vorwaerts([...s, a])
+        if (!breit || a.v === 'noten') vorwaerts([...s, a])
         else if (s.length > 1) ersetzeOben([s[0], a])
         else vorwaerts([s[0], a])
       },
@@ -334,7 +355,7 @@ function Hauptansicht({ email }: { email: string }) {
       },
       woche,
       setWoche,
-      vorher: stapel.length > 1 ? stapel[stapel.length - 2] : undefined,
+      vorher: sicht.length > 1 ? sicht[sicht.length - 2] : undefined,
       lieder,
       setLieder,
       uebungen,
@@ -342,7 +363,7 @@ function Hauptansicht({ email }: { email: string }) {
       layout,
       detail,
     }),
-    [woche, wechsleReiter, reiter, stapel, lieder, uebungen, layout, breit, detail, vorwaerts, ersetzeOben, zurueck, neuBeginnen],
+    [woche, wechsleReiter, reiter, sicht, lieder, uebungen, layout, breit, detail, vorwaerts, ersetzeOben, zurueck, neuBeginnen],
   )
 
   // Die Unterlage beim Zurück-Wischen zeigt die vorherige Ansicht genau so, wie sie nach dem Zurückgehen aussieht
@@ -387,6 +408,8 @@ function Hauptansicht({ email }: { email: string }) {
         return <FolienListe />
       case 'probe-auswahl':
         return <ProbeAuswahl />
+      case 'noten':
+        return null
     }
   }
 
@@ -394,48 +417,52 @@ function Hauptansicht({ email }: { email: string }) {
 
   return (
     <NavKontext.Provider value={nav}>
-      <div className={`app ${layout}`}>
-        {layout !== 'schmal' && <Leiste aktiv={reiter} onWechsel={wechsleReiter} seitlich />}
-        {breit ? (
-          <>
-            <BereichKontext.Provider value="liste">
-              <main className="view liste-bereich" key={schluessel(wurzel)} ref={ansicht}>
-                <div className="inhalt">{zeige(wurzel)}</div>
-              </main>
-            </BereichKontext.Provider>
-            <BereichKontext.Provider value="detail">
-              <section className="view detail-bereich" key={detail ? schluessel(detail) : 'leer'} aria-label="Details" ref={detailRef}>
-                {/* Reiter „Folien“: rechts steht ohne andere Ansicht immer die Auswahl mit dem Export */}
-                <div className="inhalt">
-                  {detail ? zeige(detail) : reiter === 'folien' ? <ProbeAuswahl fest /> : <LeererBereich reiter={reiter} />}
-                </div>
-              </section>
-            </BereichKontext.Provider>
-          </>
-        ) : (
-          <>
-            {/* key: neue Ansicht beginnt oben */}
-            <main className="view" key={`${stapel.length}-${schluessel(oben)}`} ref={ansicht}>
-              <div className="inhalt">{zeige(oben)}</div>
-            </main>
-            {unterlage && stapel.length > 1 && (
-              // Rahmen in der Größe der Ansicht: die versetzte Unterlage überdeckt nie die Leiste
-              <div className="unterlage-rahmen" ref={rahmenRef} style={unterlage} aria-hidden="true" inert>
-                <main
-                  className="view unterlage"
-                  ref={unterlageRef}
-                  style={{ transform: `translateX(${-VERSATZ * unterlage.width}px)` }}
-                >
-                  <NavKontext.Provider value={navUnten}>
-                    <div className="inhalt">{zeige(stapel[stapel.length - 2])}</div>
-                  </NavKontext.Provider>
+      <div className="rahmen">
+        <Zustand />
+        <div className={`app ${layout}`} inert={!!mappe}>
+          {layout !== 'schmal' && <Leiste aktiv={reiter} onWechsel={wechsleReiter} seitlich />}
+          {breit ? (
+            <>
+              <BereichKontext.Provider value="liste">
+                <main className="view liste-bereich" key={schluessel(wurzel)} ref={ansicht}>
+                  <div className="inhalt">{zeige(wurzel)}</div>
                 </main>
-                <div className="wisch-schleier" ref={schleierRef} />
-              </div>
-            )}
-          </>
-        )}
-        {layout === 'schmal' && <Leiste aktiv={reiter} onWechsel={wechsleReiter} />}
+              </BereichKontext.Provider>
+              <BereichKontext.Provider value="detail">
+                <section className="view detail-bereich" key={detail ? schluessel(detail) : 'leer'} aria-label="Details" ref={detailRef}>
+                  {/* Reiter „Folien“: rechts steht ohne andere Ansicht immer die Auswahl mit dem Export */}
+                  <div className="inhalt">
+                    {detail ? zeige(detail) : reiter === 'folien' ? <ProbeAuswahl fest /> : <LeererBereich reiter={reiter} />}
+                  </div>
+                </section>
+              </BereichKontext.Provider>
+            </>
+          ) : (
+            <>
+              {/* key: neue Ansicht beginnt oben */}
+              <main className="view" key={`${sicht.length}-${schluessel(oben)}`} ref={ansicht}>
+                <div className="inhalt">{zeige(oben)}</div>
+              </main>
+              {unterlage && stapel.length > 1 && (
+                // Rahmen in der Größe der Ansicht: die versetzte Unterlage überdeckt nie die Leiste
+                <div className="unterlage-rahmen" ref={rahmenRef} style={unterlage} aria-hidden="true" inert>
+                  <main
+                    className="view unterlage"
+                    ref={unterlageRef}
+                    style={{ transform: `translateX(${-VERSATZ * unterlage.width}px)` }}
+                  >
+                    <NavKontext.Provider value={navUnten}>
+                      <div className="inhalt">{zeige(stapel[stapel.length - 2])}</div>
+                    </NavKontext.Provider>
+                  </main>
+                  <div className="wisch-schleier" ref={schleierRef} />
+                </div>
+              )}
+            </>
+          )}
+          {layout === 'schmal' && <Leiste aktiv={reiter} onWechsel={wechsleReiter} />}
+        </div>
+        {mappe && <Notenmappe {...mappe} />}
       </div>
     </NavKontext.Provider>
   )
