@@ -57,10 +57,9 @@ body {
   -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased;
 }
 *, *::before, *::after { box-sizing: border-box; }
-/* Weder zwei Finger noch Doppeltippen vergrößern die App, nur Rollen geht. In Notenmappe und Folienansicht gehen zwei Finger
-   (Daniel, 29.12.2026; src/zoom.ts). */
+/* Weder zwei Finger noch Doppeltippen vergrößern die App, nur Rollen geht (Daniel, 29.12.2026). Dazu gehören der Viewport in
+   index.html und „gesturestart“ in src/main.tsx (Safari). Noten haben einen eigenen Zoom (src/notenzoom.ts). */
 * { touch-action: pan-x pan-y; }
-:root[data-zoom], :root[data-zoom] * { touch-action: pan-x pan-y pinch-zoom; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 /* Wird es eng, bricht der Text um; das Zeichen daneben behält seine Größe */
@@ -391,7 +390,6 @@ progress::-moz-progress-bar { background: var(--balken); }
 .wischflaeche { flex: 1; display: flex; flex-direction: column; }
 /* Seitliches Wischen wechselt die Woche; ohne dies löst der Browser (Android, Windows) selbst „Zurück“ aus */
 .wischflaeche.wochen { touch-action: pan-y; }
-:root[data-zoom] .wischflaeche.wochen { touch-action: pan-y pinch-zoom; }
 .wochenwahl { display: flex; align-items: center; justify-content: space-between; flex: 1; margin: 0 -9px; }
 .wochenwahl .wann { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--text); white-space: nowrap; }
 .wochenwahl .wann svg { flex: none; color: var(--akzent); }
@@ -677,6 +675,7 @@ body:has(.auswahl-leiste) .toast { bottom: calc(160px + env(safe-area-inset-bott
 }
 
 /* ---------- Folienansicht und Notenmappe: bildschirmfüllend, immer dunkel ---------- */
+/* --zoom: wie weit das Blatt vergrößert ist (notenzoom.ts) */
 .folien-ansicht, .mappe {
   --gold: #f2c25f; --text: #f5ecd4; --leise: #c9cbd2;
   position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; outline: none; background: #101c3c; color: #f5ecd4; color-scheme: dark;
@@ -687,8 +686,11 @@ body:has(.auswahl-leiste) .toast { bottom: calc(160px + env(safe-area-inset-bott
 .folien-zahl { font-weight: 400; font-size: var(--klein); color: var(--leise); }
 .folien-schliessen { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 30px; border: 1.5px solid rgba(245, 236, 212, .55); background: transparent; font-weight: 700; }
 .folien-hinweis { padding: 0 16px; color: var(--leise); }
-.folien-seiten { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y proximity; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 6px 12px 24px; }
-.folie-seite { display: block; width: 100%; max-width: calc((100dvh - 90px) * 16 / 9); height: auto; flex-shrink: 0; border-radius: 4px; box-shadow: 0 4px 18px rgba(0, 0, 0, .35); scroll-snap-align: center; background: #faf6ea; }
+.folien-seiten { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scroll-snap-type: y proximity; }
+.folien-seiten.gross { scroll-snap-type: none; }
+/* Alle Abstände wachsen mit, sonst rutscht beim Vergrößern die Stelle unter den Fingern weg */
+.folien-blaetter { display: flex; flex-direction: column; align-items: center; width: calc(100% * var(--zoom)); gap: calc(14px * var(--zoom)); padding: calc(6px * var(--zoom)) calc(12px * var(--zoom)) calc(24px * var(--zoom)); transform-origin: 0 0; }
+.folie-seite { display: block; width: 100%; max-width: calc((100dvh - 90px) * 16 / 9 * var(--zoom)); height: auto; flex-shrink: 0; border-radius: 4px; box-shadow: 0 4px 18px rgba(0, 0, 0, .35); scroll-snap-align: center; background: #faf6ea; }
 
 .mappe-kopf { flex-shrink: 0; display: flex; align-items: center; gap: 4px; min-height: 54px; padding: 0 6px; }
 .mappe-knopf { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; height: 44px; padding: 0 10px; border: 0; border-radius: 30px; background: transparent; font-weight: 700; }
@@ -702,15 +704,22 @@ body:has(.auswahl-leiste) .toast { bottom: calc(160px + env(safe-area-inset-bott
 .mappe-band { position: absolute; inset: 0; display: flex; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .mappe-band::-webkit-scrollbar, .mappe-folie::-webkit-scrollbar { display: none; }
 .mappe-folie {
-  flex: 0 0 100%; width: 100%; height: 100%; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; scroll-snap-align: start; scroll-snap-stop: always; scrollbar-width: none;
-  display: flex; justify-content: center; align-items: safe center;
+  flex: 0 0 100%; width: 100%; height: 100%; overflow: hidden auto; overscroll-behavior-y: contain; scroll-snap-align: start; scroll-snap-stop: always; scrollbar-width: none;
+  display: flex;
 }
-.mappe-folie.text { flex-direction: column; gap: 14px; padding: 24px; text-align: center; color: var(--leise); }
+/* Vergrößert rollt das Blatt in alle Richtungen; am Rand angekommen, blättert das nächste Wischen wie sonst */
+.mappe-folie.gross { overflow: auto; }
+.mappe-blaetter { display: flex; flex: none; margin: auto; transform-origin: 0 0; }
+.mappe-folie.text { flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; color: var(--leise); }
 .mappe-folie.text p { max-width: 420px; }
 .mappe-folie.text .btnrow { justify-content: center; }
-.mappe-seite { flex-shrink: 0; background: #ffffff; }
-.mappe-seite + .mappe-seite { border-left: 1px solid #d5d8de; }
+.mappe-seite { position: relative; flex-shrink: 0; background: #ffffff; }
+.mappe-seite + .mappe-seite::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 1px; background: #d5d8de; }
 .mappe-seite canvas { display: block; width: 100%; height: 100%; }
+.mappe-seite canvas.scharf { position: absolute; }
+/* Vergrößern und Verkleinern stehen nur bei Maus und Touchpad immer da; sonst genügen die Finger */
+.mappe-knopf.maus { display: none; }
+.mappe-knopf:disabled { opacity: .4; }
 /* Pfeile nur dort, wo eine Maus sie braucht; sonst wird gewischt oder an den Rand getippt */
 .mappe-pfeil { position: absolute; top: 50%; transform: translateY(-50%); display: none; align-items: center; justify-content: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: rgba(16, 28, 60, .72); }
 .mappe-pfeil.links { left: 12px; }
@@ -740,6 +749,10 @@ ul.mappe-blende .tag { color: #f2c25f; }
   .xbtn:hover { color: var(--gefahr); }
   .wann:hover { text-decoration: underline; text-underline-offset: 4px; }
   .mappe-pfeil { display: flex; }
+  .mappe-knopf.maus { display: inline-flex; }
+  .mappe-knopf.finger { display: none; }
+  .mappe-folie.gross, .folien-seiten.gross { cursor: grab; }
+  .greift, .greift * { cursor: grabbing !important; user-select: none; }
   .mappe-pfeil:hover { background: #101c3c; }
   .mappe-knopf:hover { background: rgba(245, 236, 212, .12); }
 }

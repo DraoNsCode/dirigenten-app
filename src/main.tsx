@@ -10,7 +10,6 @@ import './styles.css'
 import App from './App'
 import { darstellungVerwalten } from './darstellung'
 import { fassungVerwalten } from './fassung'
-import { zoomVerwalten } from './zoom'
 
 // Nach jeder Veröffentlichung haben nachgeladene Programmteile (z. B. der PDF-Export) neue Dateinamen;
 // die alten gibt es nicht mehr. Eine App, die vorher geöffnet wurde, findet sie dann nicht
@@ -37,8 +36,11 @@ if (new URL(window.location.href).searchParams.has('neu')) {
   history.replaceState(history.state, '', url.toString())
 }
 
+// Der Zoom des Browsers ist gesperrt (Daniel, 29.12.2026). Safari übergeht das Verbot im Viewport, deshalb zusätzlich hier.
+// Noten haben einen eigenen Zoom (notenzoom.ts).
+document.addEventListener('gesturestart', (e) => e.preventDefault())
+
 darstellungVerwalten()
-zoomVerwalten()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

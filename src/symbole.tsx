@@ -226,3 +226,21 @@ export function Wochen({ size = 22 }: Props) {
     </svg>
   )
 }
+
+export function LupePlus({ size = 22 }: Props) {
+  return (
+    <svg {...basis(size)}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5M11 8v6M8 11h6" />
+    </svg>
+  )
+}
+
+export function LupeMinus({ size = 22 }: Props) {
+  return (
+    <svg {...basis(size)}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5M8 11h6" />
+    </svg>
+  )
+}

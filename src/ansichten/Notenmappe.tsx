@@ -4,15 +4,17 @@ import { fehlerText } from '../fehler'
 import { useMeldung } from '../meldung'
 import { useNav } from '../navigation'
 import { useNoten } from '../noten'
+import { ausschnitt, DOPPELT_ZEIT, GROESSTER, useNotenzoom } from '../notenzoom'
 import { pdfOeffnen, type Pdf } from '../pdf'
-import { Info, Kreuz, Links, MenueSymbol, Rechts } from '../symbole'
-import { useZoom } from '../zoom'
+import { Info, Kreuz, Links, LupeMinus, LupePlus, MenueSymbol, Rechts } from '../symbole'
 import { ART_KLASSE, ART_TEXT } from './hinweise'
 import { usePdfTeilen } from './pdfTeilen'
 
 // Notenmappe: die Noten eines Termins (oder eines Liedes) bildschirmfüllend zum Durchblättern.
 // - Blättern: wischen, rechts oder links antippen, Pfeiltasten, Bild auf/ab, Leertaste oder Pedal (schickt dieselben Tasten).
 // - Antippen in der Mitte blendet die Kopfzeile aus und ein.
+// - Vergrößern: zwei Finger, zweimal in die Mitte tippen, Strg und Mausrad, Plus und Minus (notenzoom.ts). Der Zoom bleibt beim Blättern,
+//   auch mit dem Pedal: Es geht dann auf der Seite abwärts und danach oben auf der nächsten weiter.
 // - Hochkant eine Seite, breit und hoch genug zwei nebeneinander. Handy quer: volle Breite, dann wird innerhalb der Seite gerollt.
 // - Der leere Rand der Seiten wird weggeschnitten, je Lied für alle Seiten gleich. So sind die Noten auf dem Handy größer.
 // - Der Bildschirm bleibt an, solange die Mappe offen ist.
@@ -34,11 +36,11 @@ const RAND = 0.012
 const PRUEF_BREITE = 400
 /** Bei sehr langen Dateien den Rand nicht suchen, das dauert zu lange */
 const PRUEF_SEITEN = 12
-/** Etwas feiner zeichnen als der Bildschirm, damit es beim Vergrößern mit zwei Fingern scharf bleibt */
+/** Etwas feiner zeichnen als der Bildschirm: So ist es beim Vergrößern schon scharf, bis der Ausschnitt nachgezeichnet ist */
 const SCHAERFE = 1.5
 /** Obergrenze je Seite: iPhones geben nur begrenzt Speicher für Bilder */
 const MAX_PIXEL = 5_000_000
-const HINWEIS_GEZEIGT = 'dirigenten-mappe-erklaert'
+const HINWEIS_GEZEIGT = 'dirigenten-mappe-erklaert-zoom'
 
 async function vermessen(pdf: Pdf): Promise<{ seiten: Mass[]; kasten: Kasten }> {
   const seiten: Mass[] = []
@@ -121,6 +123,7 @@ export default function Notenmappe({ titel, lieder, start }: { titel: string; li
   const rahmen = useRef<HTMLDivElement>(null)
   const band = useRef<HTMLDivElement>(null)
   const mass = useMass(band)
+  const buehne = useRef<HTMLDivElement>(null)
   useWachbleiben()
 
   const [blaetter, setBlaetter] = useState<Blatt[]>(() => lieder.map(() => ({ art: 'laedt' })))
@@ -190,6 +193,28 @@ export default function Notenmappe({ titel, lieder, start }: { titel: string; li
   const aktuell = useRef({ nr, folien })
   aktuell.current = { nr, folien }
 
+  // ---------- Vergrößern ----------
+
+  const { zoom, zuruecksetzen, groesser, kleiner, ganz, nachGeste, zweiterTipp } = useNotenzoom(
+    buehne,
+    () => {
+      const rolle = band.current?.children[aktuell.current.nr] as HTMLElement | undefined
+      const inhalt = rolle?.querySelector<HTMLElement>('.mappe-blaetter')
+      return rolle && inhalt ? { rolle, inhalt } : null
+    },
+    band,
+  )
+  // Nach dem Drehen sind die Seiten anders groß, dann beginnt es wieder mit dem ganzen Blatt
+  useEffect(zuruecksetzen, [mass.b])
+
+  // Vergrößert weitergewischt: Das nächste Blatt beginnt links oben, das vorige liegt mit dem rechten Rand an
+  useEffect(() => {
+    if (zoom === 1) return
+    const reihe = [...(band.current?.children ?? [])]
+    reihe[nr - 1]?.scrollTo({ left: reihe[nr - 1].scrollWidth, behavior: 'instant' })
+    reihe[nr + 1]?.scrollTo({ left: 0, top: 0, behavior: 'instant' })
+  }, [nr, zoom > 1])
+
   // Kommen Seiten dazu oder wird gedreht, bleibt dieselbe Stelle aufgeschlagen
   useLayoutEffect(() => {
     band.current?.scrollTo({ left: nr * mass.b, behavior: 'instant' })
@@ -210,7 +235,11 @@ export default function Notenmappe({ titel, lieder, start }: { titel: string; li
     const f = aktuell.current.folien[ziel]
     if (!el || !f) return
     const kind = el.children[ziel] as HTMLElement | undefined
-    if (kind) kind.scrollTop = stelle === 'ende' ? kind.scrollHeight : 0
+    if (kind) {
+      kind.scrollTop = stelle === 'ende' ? kind.scrollHeight : 0
+      // Vergrößert bleibt beim Blättern dieselbe Spalte im Blick
+      kind.scrollLeft = el.children[aktuell.current.nr]?.scrollLeft ?? 0
+    }
     el.scrollTo({ left: ziel * el.clientWidth, behavior: 'instant' })
     setOrt({ lied: f.lied, seite: f.seiten[0] ?? 1 })
   }, [])
@@ -247,6 +276,9 @@ export default function Notenmappe({ titel, lieder, start }: { titel: string; li
       } else if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key)) blaettern(1)
       else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) blaettern(-1)
       else if ((e.key === ' ' || e.key === 'Enter') && !aufKnopf) blaettern(e.shiftKey ? -1 : 1)
+      else if (e.key === '+') groesser()
+      else if (e.key === '-') kleiner()
+      else if (e.key === '0') ganz()
       else if (e.key === 'Home') gehZu(0)
       else if (e.key === 'End') gehZu(aktuell.current.folien.length - 1)
       else return
@@ -259,7 +291,6 @@ export default function Notenmappe({ titel, lieder, start }: { titel: string; li
   // Tastatur und Vorleseprogramm in die Mappe holen, beim Schließen dorthin zurück, wo man war
   // (schon beim ersten Zeichnen merken – gleich danach ist die App darunter gesperrt und verliert den Fokus)
   const [vorher] = useState(() => document.activeElement)
-  useZoom()
   useEffect(() => {
     rahmen.current?.focus({ preventScroll: true })
     // Beim Aufräumen ist die App darunter schon wieder freigegeben
@@ -275,18 +306,21 @@ export default function Notenmappe({ titel, lieder, start }: { titel: string; li
     } catch {
       return
     }
-    zeige('Rechts oder links antippen blättert, in der Mitte verschwindet die Kopfzeile', { dauer: 7000 })
+    zeige('Rechts oder links antippen blättert. Zum Vergrößern zwei Finger auseinanderziehen oder zweimal in die Mitte tippen.', { dauer: 9000 })
   }, [zeige])
 
+  const kopfGleich = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(kopfGleich.current), [])
+
   function getippt(e: React.MouseEvent) {
-    if ((e.target as Element).closest('button, a')) return
+    if ((e.target as Element).closest('button, a') || nachGeste()) return
     if (offen) return setOffen(null)
-    // Vergrößert (zwei Finger): Tippen soll dann nicht blättern
-    if ((window.visualViewport?.scale ?? 1) > 1.05) return
     const x = e.clientX / window.innerWidth
-    if (x > 0.7) blaettern(1)
-    else if (x < 0.3) blaettern(-1)
-    else setKopf((k) => !k)
+    if (x > 0.7) return blaettern(1)
+    if (x < 0.3) return blaettern(-1)
+    // In der Mitte kurz abwarten, ob ein zweites Tippen folgt
+    window.clearTimeout(kopfGleich.current)
+    if (!zweiterTipp({ x: e.clientX, y: e.clientY })) kopfGleich.current = window.setTimeout(() => setKopf((k) => !k), DOPPELT_ZEIT)
   }
 
   // ---------- Anzeige ----------
@@ -315,6 +349,17 @@ export default function Notenmappe({ titel, lieder, start }: { titel: string; li
             <strong>{lied ? `${kennung(lied)} ${lied.titel}` : 'Lied nicht gefunden'}</strong>
             {unterzeile && <span>{unterzeile}</span>}
           </div>
+          <button type="button" className="mappe-knopf maus" aria-label="Noten verkleinern" title="Verkleinern (Taste −)" disabled={zoom === 1} onClick={kleiner}>
+            <LupeMinus />
+          </button>
+          <button type="button" className="mappe-knopf maus" aria-label="Noten vergrößern" title="Vergrößern (Taste +)" disabled={zoom >= GROESSTER} onClick={groesser}>
+            <LupePlus />
+          </button>
+          {zoom > 1 && (
+            <button type="button" className="mappe-knopf finger" aria-label="Ganze Seite zeigen" onClick={ganz}>
+              <LupeMinus />
+            </button>
+          )}
           {hinweise.length > 0 && (
             <button
               type="button"
@@ -341,7 +386,7 @@ export default function Notenmappe({ titel, lieder, start }: { titel: string; li
         </header>
       )}
 
-      <div className="mappe-buehne" onClick={getippt}>
+      <div className="mappe-buehne" ref={buehne} onClick={getippt}>
         <div className="mappe-band" ref={band} onScroll={gerollt}>
           {folien.map((f, i) => (
             <Bildschirm
@@ -351,6 +396,7 @@ export default function Notenmappe({ titel, lieder, start }: { titel: string; li
               name={daten.lieder.get(lieder[f.lied])?.titel ?? ''}
               mass={mass}
               zwei={zwei}
+              zoom={zoom}
               nah={Math.abs(i - nr) <= 1}
               aktiv={i === nr}
               onNochmal={() => {
@@ -417,6 +463,7 @@ function Bildschirm({
   name,
   mass,
   zwei,
+  zoom,
   nah,
   aktiv,
   onNochmal,
@@ -427,6 +474,7 @@ function Bildschirm({
   name: string
   mass: Mass
   zwei: boolean
+  zoom: number
   nah: boolean
   aktiv: boolean
   onNochmal: () => void
@@ -459,26 +507,30 @@ function Bildschirm({
   // Alle Seiten eines Liedes gleich groß, auch wenn die letzte allein steht
   const spalte = zwei && blatt.seiten.length > 1 ? mass.b / 2 : mass.b
   return (
-    <section className="mappe-folie" aria-hidden={!aktiv} inert={!aktiv}>
-      {folie.seiten.map((nr) => {
-        const s = blatt.seiten[nr - 1]
-        const verhaeltnis = (s.h * kasten.h) / (s.b * kasten.b)
-        const ganz = Math.min(spalte, mass.h / verhaeltnis)
-        // Handy quer: Eine ganze Seite wäre winzig, deshalb volle Breite und rollen
-        const breite = Math.floor(!zwei && ganz < mass.b * 0.62 ? mass.b : ganz)
-        return (
-          <Seite
-            key={nr}
-            pdf={pdf}
-            nr={nr}
-            kasten={kasten}
-            breite={breite}
-            hoehe={Math.floor(breite * verhaeltnis)}
-            zeichnen={nah}
-            name={`${name}, Seite ${nr} von ${blatt.seiten.length}`}
-          />
-        )
-      })}
+    <section className={'mappe-folie' + (zoom > 1 ? ' gross' : '')} aria-hidden={!aktiv} inert={!aktiv}>
+      <div className="mappe-blaetter">
+        {folie.seiten.map((nr) => {
+          const s = blatt.seiten[nr - 1]
+          const verhaeltnis = (s.h * kasten.h) / (s.b * kasten.b)
+          const ganz = Math.min(spalte, mass.h / verhaeltnis)
+          // Handy quer: Eine ganze Seite wäre winzig, deshalb volle Breite und rollen
+          const breite = Math.floor(!zwei && ganz < mass.b * 0.62 ? mass.b : ganz)
+          return (
+            <Seite
+              key={nr}
+              pdf={pdf}
+              nr={nr}
+              kasten={kasten}
+              breite={breite}
+              hoehe={breite * verhaeltnis}
+              zoom={zoom}
+              zeichnen={nah}
+              aktiv={aktiv}
+              name={`${name}, Seite ${nr} von ${blatt.seiten.length}`}
+            />
+          )
+        })}
+      </div>
     </section>
   )
 }
@@ -490,7 +542,9 @@ function Seite({
   kasten,
   breite,
   hoehe,
+  zoom,
   zeichnen,
+  aktiv,
   name,
 }: {
   pdf: Pdf
@@ -498,7 +552,9 @@ function Seite({
   kasten: Kasten
   breite: number
   hoehe: number
+  zoom: number
   zeichnen: boolean
+  aktiv: boolean
   name: string
 }) {
   const halter = useRef<HTMLDivElement>(null)
@@ -538,7 +594,77 @@ function Seite({
     return () => leeren(el)
   }, [zeichnen])
 
-  return <div className="mappe-seite" role="img" aria-label={name} ref={halter} style={{ width: breite, height: hoehe }} />
+  // Vergrößert: den sichtbaren Ausschnitt in voller Schärfe darüberlegen. Die ganze Seite so fein zu zeichnen, reicht auf dem iPhone
+  // der Speicher nicht.
+  const lupe = useRef<HTMLDivElement>(null)
+  // Nicht runden: Sonst passen Seite und Ausschnitt nicht genau aufeinander
+  const b = breite * zoom, h = hoehe * zoom
+  useEffect(() => {
+    const el = lupe.current
+    const rolle = el?.closest('.mappe-folie')
+    if (!el || !rolle || !aktiv || zoom <= SCHAERFE) return leeren(el)
+    let weg = false
+    let abbrechen = () => {}
+    let ruhe: number | undefined
+    let da: { x: number; y: number; r: number; u: number } | null = null
+
+    const zeichneAusschnitt = async () => {
+      abbrechen()
+      const punkte = window.devicePixelRatio || 1
+      const s = el.getBoundingClientRect(), f = rolle.getBoundingClientRect()
+      const seite = { links: s.left, oben: s.top, breite: b, hoehe: h }
+      const fenster = { links: f.left, oben: f.top, breite: f.width, hoehe: f.height }
+      const sicht = ausschnitt(seite, fenster, 1)
+      if (!sicht || (da && sicht.links >= da.x && sicht.oben >= da.y && sicht.links + sicht.breite <= da.r && sicht.oben + sicht.hoehe <= da.u)) return
+      const a = ausschnitt(seite, fenster, MAX_PIXEL / punkte ** 2)
+      if (!a) return
+      let abgebrochen = false
+      let aufgabe: { cancel: () => void } | undefined
+      abbrechen = () => {
+        abgebrochen = true
+        aufgabe?.cancel()
+      }
+      const blatt = await pdf.getPage(nr)
+      if (abgebrochen || weg) return
+      const roh = blatt.getViewport({ scale: 1 })
+      const skala = (b * punkte) / (roh.width * kasten.b)
+      const canvas = document.createElement('canvas')
+      canvas.className = 'scharf'
+      canvas.width = Math.round(a.breite * punkte)
+      canvas.height = Math.round(a.hoehe * punkte)
+      // In Anteilen der Seite: So bleibt der Ausschnitt an seiner Stelle, wenn weiter vergrößert wird
+      Object.assign(canvas.style, { left: `${(a.links / b) * 100}%`, top: `${(a.oben / h) * 100}%`, width: `${(a.breite / b) * 100}%`, height: `${(a.hoehe / h) * 100}%` })
+      const viewport = blatt.getViewport({ scale: skala, offsetX: -roh.width * kasten.x * skala - a.links * punkte, offsetY: -roh.height * kasten.y * skala - a.oben * punkte })
+      const zeichnung = blatt.render({ canvas, viewport })
+      aufgabe = zeichnung
+      await zeichnung.promise.catch(() => (abgebrochen = true))
+      if (abgebrochen || weg) {
+        canvas.width = canvas.height = 0
+        return
+      }
+      da = { x: a.links, y: a.oben, r: a.links + a.breite, u: a.oben + a.hoehe }
+      leeren(el, canvas)
+    }
+    const gleich = () => {
+      window.clearTimeout(ruhe)
+      ruhe = window.setTimeout(() => void zeichneAusschnitt().catch(() => {}), 90)
+    }
+    gleich()
+    rolle.addEventListener('scroll', gleich, { passive: true })
+    return () => {
+      weg = true
+      abbrechen()
+      window.clearTimeout(ruhe)
+      rolle.removeEventListener('scroll', gleich)
+    }
+  }, [pdf, nr, kasten, b, h, zoom, aktiv])
+
+  return (
+    <div className="mappe-seite" role="img" aria-label={name} style={{ width: b, height: h }}>
+      <div ref={halter} style={{ height: '100%' }} />
+      <div ref={lupe} style={{ position: 'absolute', inset: 0 }} />
+    </div>
+  )
 }
 
 /** Bild austauschen und den Speicher des alten sofort freigeben (iOS wartet sonst zu lange damit) */
