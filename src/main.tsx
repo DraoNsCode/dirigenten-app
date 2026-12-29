@@ -36,6 +36,9 @@ if (new URL(window.location.href).searchParams.has('neu')) {
   history.replaceState(history.state, '', url.toString())
 }
 
+// Zwei Finger vergrößern die App nicht (Daniel, 29.12.2026). Safari übergeht das Verbot im Viewport, deshalb zusätzlich hier
+document.addEventListener('gesturestart', (e) => e.preventDefault())
+
 darstellungVerwalten()
 
 createRoot(document.getElementById('root')!).render(

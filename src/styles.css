@@ -57,6 +57,9 @@ body {
   -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased;
 }
 *, *::before, *::after { box-sizing: border-box; }
+/* Weder zwei Finger noch Doppeltippen vergrößern die App, nur Rollen geht (Daniel, 29.12.2026). Dazu gehören der Viewport in
+   index.html und „gesturestart“ in src/main.tsx (Safari). */
+* { touch-action: pan-x pan-y; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 /* Wird es eng, bricht der Text um; das Zeichen daneben behält seine Größe */
@@ -386,7 +389,7 @@ progress::-moz-progress-bar { background: var(--balken); }
 /* ---------- Wochenplan ---------- */
 .wischflaeche { flex: 1; display: flex; flex-direction: column; }
 /* Seitliches Wischen wechselt die Woche; ohne dies löst der Browser (Android, Windows) selbst „Zurück“ aus */
-.wischflaeche.wochen { touch-action: pan-y pinch-zoom; }
+.wischflaeche.wochen { touch-action: pan-y; }
 .wochenwahl { display: flex; align-items: center; justify-content: space-between; flex: 1; margin: 0 -9px; }
 .wochenwahl .wann { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--text); white-space: nowrap; }
 .wochenwahl .wann svg { flex: none; color: var(--akzent); }
