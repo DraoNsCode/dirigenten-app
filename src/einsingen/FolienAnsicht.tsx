@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { pdfOeffnen } from '../pdf'
 import { Kreuz } from '../symbole'
+import { useZoom } from '../zoom'
 
 // Folienansicht fürs Handy: zeigt das exportierte PDF in der App, eine Folie unter der anderen.
 // iPhone-Web-Apps auf dem Home-Bildschirm öffnen erzeugte Dateien über Links oft nicht; deshalb zeichnet
@@ -13,6 +14,7 @@ type Stand = { art: 'laedt' } | { art: 'bereit'; n: number } | { art: 'fehler'; 
 export default function FolienAnsicht({ datei, titel, onSchliessen }: { datei: Blob; titel: string; onSchliessen: () => void }) {
   const [stand, setStand] = useState<Stand>({ art: 'laedt' })
   const seiten = useRef<HTMLDivElement>(null)
+  useZoom()
 
   // Seiten zeichnen: so breit, dass sie auch quer gehalten scharf bleiben
   useEffect(() => {

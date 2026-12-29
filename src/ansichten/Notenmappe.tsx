@@ -6,6 +6,7 @@ import { useNav } from '../navigation'
 import { useNoten } from '../noten'
 import { pdfOeffnen, type Pdf } from '../pdf'
 import { Info, Kreuz, Links, MenueSymbol, Rechts } from '../symbole'
+import { useZoom } from '../zoom'
 import { ART_KLASSE, ART_TEXT } from './hinweise'
 import { usePdfTeilen } from './pdfTeilen'
 
@@ -33,7 +34,7 @@ const RAND = 0.012
 const PRUEF_BREITE = 400
 /** Bei sehr langen Dateien den Rand nicht suchen, das dauert zu lange */
 const PRUEF_SEITEN = 12
-/** Etwas feiner zeichnen als der Bildschirm, damit es beim Vergrößern am PC (Touchpad) scharf bleibt */
+/** Etwas feiner zeichnen als der Bildschirm, damit es beim Vergrößern mit zwei Fingern scharf bleibt */
 const SCHAERFE = 1.5
 /** Obergrenze je Seite: iPhones geben nur begrenzt Speicher für Bilder */
 const MAX_PIXEL = 5_000_000
@@ -258,6 +259,7 @@ export default function Notenmappe({ titel, lieder, start }: { titel: string; li
   // Tastatur und Vorleseprogramm in die Mappe holen, beim Schließen dorthin zurück, wo man war
   // (schon beim ersten Zeichnen merken – gleich danach ist die App darunter gesperrt und verliert den Fokus)
   const [vorher] = useState(() => document.activeElement)
+  useZoom()
   useEffect(() => {
     rahmen.current?.focus({ preventScroll: true })
     // Beim Aufräumen ist die App darunter schon wieder freigegeben
@@ -279,7 +281,7 @@ export default function Notenmappe({ titel, lieder, start }: { titel: string; li
   function getippt(e: React.MouseEvent) {
     if ((e.target as Element).closest('button, a')) return
     if (offen) return setOffen(null)
-    // Vergrößert (am PC mit dem Touchpad, auf dem Handy ist Zoom gesperrt): Tippen soll dann nicht blättern
+    // Vergrößert (zwei Finger): Tippen soll dann nicht blättern
     if ((window.visualViewport?.scale ?? 1) > 1.05) return
     const x = e.clientX / window.innerWidth
     if (x > 0.7) blaettern(1)
