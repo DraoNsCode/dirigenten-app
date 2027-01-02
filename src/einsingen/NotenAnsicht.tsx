@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import type { TuneObject } from 'abcjs'
 import { istRhythmus, schlag } from '../uebungen/abc'
 import { metronom, spielen, stoppen, stoppenWenn, type Ereignis, type Verlauf } from '../uebungen/klang'
@@ -181,12 +182,15 @@ export default function NotenAnsicht({
   hinweis,
   lage,
   mitMetronom = false,
+  tonPlatz,
 }: {
   abc: string
   hinweis?: string
   lage?: string
   /** bietet ein Metronom zum Zuschalten an */
   mitMetronom?: boolean
+  /** „Ausgangston“ steht nicht unter den Noten, sondern hier (beim Leiten oben, damit er immer zur Hand ist) */
+  tonPlatz?: HTMLElement | null
 }) {
   const ziel = useRef<HTMLDivElement>(null)
   const breite = useBreite(ziel)
@@ -281,6 +285,12 @@ export default function NotenAnsicht({
     if (id !== null) setLaeuft(true)
   }
 
+  const tonKnopf = !rhythmus && (
+    <button type="button" className="ghost" onClick={ausgangston} disabled={fehler}>
+      Ausgangston
+    </button>
+  )
+
   return (
     <div className="notenblock ein-noten">
       {hinweis && <p className="noten-hinweis">{hinweis}</p>}
@@ -288,11 +298,8 @@ export default function NotenAnsicht({
       {fehler && <p className="note">Die Noten konnten nicht dargestellt werden.</p>}
       {lage && <p className="ein-lage">{lage}</p>}
       <div className="abspielen">
-        {!rhythmus && (
-          <button type="button" className="ghost" onClick={ausgangston} disabled={fehler}>
-            Ausgangston
-          </button>
-        )}
+        {!tonPlatz && tonKnopf}
+        {tonPlatz && createPortal(tonKnopf, tonPlatz)}
         <button type="button" className="ghost voll" onClick={anhoeren} disabled={fehler}>
           {laeuft ? 'Stopp' : 'Anhören'}
         </button>

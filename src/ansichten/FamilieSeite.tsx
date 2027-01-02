@@ -5,19 +5,19 @@ import { Runter } from '../symbole'
 import { Abschnitt } from '../uebungen/Teile'
 import NotenAnsicht from '../einsingen/NotenAnsicht'
 import { useInhalt } from '../themen/daten'
-import { ThemenLeiste, ThemenWahlKnopf, zurueckText } from '../themen/Teile'
+import { ThemenWahlKnopf, zurueckText } from '../themen/Teile'
 import type { Angaben, Folie, Stufe } from '../themen/typen'
 
 // Familienseite: die Grundübung in der Lesereihenfolge des Dirigenten – Noten, Ziel, Ansage,
 // „Gelingt, wenn“, typischer Fehler –, darunter die Stufen. Eine Stufe zeigt, was sich ändert; hat sie eigene
 // Noten, Texte oder eine eigene Folie, lässt sie sich aufklappen. Die Grundübung (Knopf neben dem Titel) und jede Stufe
-// lassen sich in beiden Reitern für die Probenfolien auswählen; im Reiter „Übungen“ nur hier auf der geöffneten
+// lassen sich in beiden Reitern in den Plan fürs Einsingen nehmen; im Reiter „Übungen“ nur hier auf der geöffneten
 // Übung, nicht in der Liste (Daniel, 18.11.2026).
 // Aus der Auswahl geöffnet (stufe), steht die gewählte Stufe offen und markiert da, und die Seite rückt zu ihr
 // (Daniel, 18.11.2026).
 
 /** In diesen Phasen kommt es auf genaue Längen an: Die Noten bieten ein Metronom zum Zuschalten */
-const METRONOM_PHASEN = ['Rhythmus']
+export const METRONOM_PHASEN = ['Rhythmus']
 
 /** Was auf der Folie steht, in einer Zeile */
 function folienzeile(f: Folie, mitNoten: boolean): string {
@@ -36,16 +36,19 @@ function innenHalb(s: string): ReactNode {
   ))
 }
 
-/** Ansage, „Gelingt, wenn“ und typischer Fehler – jeweils nur, wenn angegeben */
-function Durchfuehrung({ a }: { a: Angaben }) {
+export function Ansage({ text, marke = 'Ansage' }: { text: string; marke?: string }) {
+  return (
+    <div className="th-ansage">
+      <span className="th-marke">{marke}</span>
+      <p>„{innenHalb(text)}“</p>
+    </div>
+  )
+}
+
+/** „Gelingt, wenn“ und typischer Fehler – jeweils nur, wenn angegeben */
+export function Pruefen({ a }: { a: Angaben }) {
   return (
     <>
-      {a.ansage && (
-        <div className="th-ansage">
-          <span className="th-marke">Ansage</span>
-          <p>„{innenHalb(a.ansage)}“</p>
-        </div>
-      )}
       {!!a.gelingt?.length && (
         <Abschnitt titel="Gelingt, wenn">
           <ul className="ue-liste">
@@ -71,6 +74,16 @@ function Durchfuehrung({ a }: { a: Angaben }) {
           </dl>
         </Abschnitt>
       )}
+    </>
+  )
+}
+
+/** Ansage, „Gelingt, wenn“ und typischer Fehler */
+function Durchfuehrung({ a }: { a: Angaben }) {
+  return (
+    <>
+      {a.ansage && <Ansage text={a.ansage} />}
+      <Pruefen a={a} />
     </>
   )
 }
@@ -178,7 +191,6 @@ export default function FamilieSeite({ id, stufe }: { id: string; stufe?: string
           </ol>
         </Abschnitt>
       )}
-      <ThemenLeiste />
     </Seite>
   )
 }

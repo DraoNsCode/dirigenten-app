@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useMass, useWachbleiben, type Mass } from '../bildschirm'
 import { kennung, useDaten } from '../daten'
 import { fehlerText } from '../fehler'
 import { useMeldung } from '../meldung'
@@ -19,7 +20,6 @@ import { usePdfTeilen } from './pdfTeilen'
 // - Der leere Rand der Seiten wird weggeschnitten, je Lied für alle Seiten gleich. So sind die Noten auf dem Handy größer.
 // - Der Bildschirm bleibt an, solange die Mappe offen ist.
 
-type Mass = { b: number; h: number }
 /** Ausschnitt der Seite mit den Noten, als Anteil der Seite (0–1) */
 type Kasten = Mass & { x: number; y: number }
 type Blatt =
@@ -73,45 +73,6 @@ async function vermessen(pdf: Pdf): Promise<{ seiten: Mass[]; kasten: Kasten }> 
   if (rechts <= links || unten <= oben) return { seiten, kasten: GANZE_SEITE }
   const x = Math.max(0, links - RAND), y = Math.max(0, oben - RAND)
   return { seiten, kasten: { x, y, b: Math.min(1, rechts + RAND) - x, h: Math.min(1, unten + RAND) - y } }
-}
-
-/** Größe eines Elements, auch nach dem Drehen */
-function useMass(ref: RefObject<HTMLElement | null>): Mass {
-  const [mass, setMass] = useState<Mass>({ b: 0, h: 0 })
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const messen = () => setMass((alt) => (alt.b === el.clientWidth && alt.h === el.clientHeight ? alt : { b: el.clientWidth, h: el.clientHeight }))
-    messen()
-    const beobachter = new ResizeObserver(messen)
-    beobachter.observe(el)
-    return () => beobachter.disconnect()
-  }, [ref])
-  return mass
-}
-
-/** Bildschirm anlassen, solange die Mappe offen ist (wo der Browser das kann) */
-function useWachbleiben() {
-  useEffect(() => {
-    let offen = true
-    let sperre: WakeLockSentinel | undefined
-    const holen = async () => {
-      if (document.visibilityState !== 'visible') return
-      try {
-        sperre = await navigator.wakeLock?.request('screen')
-        if (!offen) void sperre?.release()
-      } catch {
-        // z. B. Stromsparmodus: Dann gilt die Einstellung des Geräts
-      }
-    }
-    void holen()
-    document.addEventListener('visibilitychange', holen)
-    return () => {
-      offen = false
-      document.removeEventListener('visibilitychange', holen)
-      void sperre?.release()
-    }
-  }, [])
 }
 
 export default function Notenmappe({ titel, lieder, start }: { titel: string; lieder: number[]; start?: number }) {

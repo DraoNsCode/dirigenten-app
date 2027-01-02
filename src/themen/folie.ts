@@ -20,6 +20,32 @@ export function einheitVon(f: Familie, einheit: string): { nr: number; a: Angabe
   return i < 0 ? undefined : { nr: i + 1, a: f.stufen[i] }
 }
 
+/** Alle Einheiten einer Familie als Schlüssel, die Grundübung zuerst, dann die Stufen */
+export const stufenVon = (f: Familie): string[] => ['grund', ...f.stufen.map((s) => s.id)].map((einheit) => wahlSchluessel({ familie: f.id, einheit }))
+
+/** Was der Dirigent beim Leiten braucht. Eine Stufe gibt nur an, was sich ändert; was sie nicht nennt, gilt wie in der Grundübung. */
+export function fuersPult(f: Familie, einheit: string) {
+  const e = einheitVon(f, einheit)
+  if (!e) return undefined
+  const s = f.stufen.find((x) => x.id === einheit)
+  const a = e.a
+  const g = f.grund
+  // Noten wie auf der Folie (folieVon); Hinweis und Lage gehören zu den Noten
+  const n = a.noten ? a : a.folie?.text ? undefined : g
+  const p = a.fehler ? a : g
+  return {
+    aenderung: s?.aenderung,
+    ansage: a.ansage ?? g.ansage,
+    ansageVonGrund: !!s && !a.ansage,
+    gelingt: a.gelingt?.length ? a.gelingt : g.gelingt,
+    fehler: p.fehler,
+    korrektur: p.korrektur,
+    noten: n?.noten,
+    notenHinweis: n?.notenHinweis,
+    lage: n?.lage,
+  }
+}
+
 /** „Grundübung“ oder „Stufe 2 · An- und abschwellen auf s“ */
 export function einheitName(f: Familie, einheit: string): string {
   const e = einheitVon(f, einheit)

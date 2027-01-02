@@ -104,12 +104,12 @@ export function Teil({ titel, rechts, children, ...rest }: { titel: string; rech
 export function Zurueck({ text }: { text: string }) {
   const nav = useNav()
   const bereich = useBereich()
-  // Reiter „Folien“ am PC: Rechts steht sonst die Auswahl – der Knopf führt sichtbar dorthin zurück (Daniel, 18.11.2026)
+  // Reiter „Einsingen“ am PC: Rechts steht sonst der Plan – der Knopf führt sichtbar dorthin zurück (Daniel, 18.11.2026)
   if (bereich === 'detail' && nav.aktiv === 'folien') {
     return (
       <button className="back" type="button" onClick={nav.zurueck}>
         <Links size={20} />
-        Auswahl
+        Plan
       </button>
     )
   }

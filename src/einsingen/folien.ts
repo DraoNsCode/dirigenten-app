@@ -403,8 +403,6 @@ export async function folienPdf(
     ladeLogo().catch(() => null),
   ])
   const folien = liste.flatMap((f) => varianten.map((v) => ({ f, ...v })))
-  if (!folien.length) throw new Error('Keine Folien')
-
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: [B, H], compress: true })
   schriftenAnmelden(doc, schriften)
   doc.setProperties({ title: `${deckfolie.titel} ${deckfolie.datum.toLocaleDateString('de-DE')}`, creator: 'Dirigenten-App' })

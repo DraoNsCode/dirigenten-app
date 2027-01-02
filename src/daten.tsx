@@ -18,6 +18,7 @@ import { kennung, nachKennung, type Lied } from './lied'
 import { useMeldung } from './meldung'
 import { statistikVon, type Statistik } from './statistik'
 import { useTag } from './tag'
+import { mitPlan, type Plan } from './themen/plan'
 
 export * from './lied'
 
@@ -53,8 +54,11 @@ type Bestand = {
   klavierspieler: Person[]
   eintraege: Eintrag[]
   hinweise: Hinweis[]
+  /** Einsingen je Probe; fehlt in einem Abzug aus der Zeit davor */
+  einsingen?: Plan[]
 }
 const LEER: Bestand = { lieder: [], themen: [], dirigenten: [], klavierspieler: [], eintraege: [], hinweise: [] }
+const KEINE_PLAENE: Plan[] = []
 
 /** Abzug des Bestands auf dem Gerät. Ändert sich sein Aufbau, die Fassung erhöhen – ein alter Abzug wird dann übergangen. */
 type Abzug = { fassung: 1; um: number; bestand: Bestand }
@@ -95,6 +99,10 @@ type DatenKontext = {
   schonInDerWoche: (ev: Ereignis, liedId: number) => Ereignis | undefined
   /** In der App änderbare Angaben eines Liedes: Status, Dirigent, Klavierspieler */
   aendereLied: (liedId: number, aenderung: LiedAenderung) => Promise<boolean>
+  /** Einsingen je Probe, unsortiert (themen/plan.ts) */
+  einsingen: Plan[]
+  /** Übungen einer Probe speichern; ersetzt ihren bisherigen Plan */
+  einsingenSetzen: (datum: string, einheiten: string[]) => Promise<boolean>
   hinweisAnlegen: (liedId: number, art: HinweisArt, text: string) => Promise<boolean>
   hinweisAendern: (id: number, aenderung: HinweisAenderung) => Promise<boolean>
   /** Lied außerhalb des Liederbuchs anlegen; gibt das neue Lied zurück oder null */
@@ -133,19 +141,27 @@ async function alleEintraege(): Promise<Eintrag[]> {
   }
 }
 
+/** Die Tabelle gibt es erst ab dieser Fassung der App. Fehlt sie in der Datenbank, geht alles andere trotzdem. */
+async function allePlaene(): Promise<Plan[]> {
+  const { data, error } = await supabase.from('einsingen').select('datum, einheiten').order('datum')
+  if (error && error.code !== 'PGRST205') throw error
+  return data ?? []
+}
+
 async function bestandLaden(): Promise<Bestand> {
   if (navigator.onLine === false) throw new OhneSitzung()
   // Ohne gültige Sitzung fragt Supabase als „nicht angemeldet“ und bekommt leere Listen statt eines Fehlers.
   // Die dürfen den Stand auf dem Gerät nie überschreiben.
   const { data: s } = await supabase.auth.getSession()
   if (!s.session) throw new OhneSitzung()
-  const [l, e, h, k, d, kl] = await Promise.all([
+  const [l, e, h, k, d, kl, einsingen] = await Promise.all([
     supabase.from('lieder').select('*').order('kuerzel').order('nummer'),
     alleEintraege(),
     supabase.from('hinweise').select('*').order('datum', { ascending: false }).order('id', { ascending: false }),
     supabase.from('kategorien').select('*').order('reihenfolge'),
     supabase.from('dirigenten').select('*').order('reihenfolge'),
     supabase.from('klavierspieler').select('*').order('reihenfolge'),
+    allePlaene(),
   ])
   for (const r of [l, h, k, d, kl]) if (r.error) throw r.error
   return {
@@ -155,6 +171,7 @@ async function bestandLaden(): Promise<Bestand> {
     klavierspieler: kl.data ?? [],
     eintraege: e,
     hinweise: h.data ?? [],
+    einsingen,
   }
 }
 
@@ -504,6 +521,50 @@ export function DatenProvider({ children }: { children: ReactNode }) {
     [speichern, zeige, melde, neuLaden],
   )
 
+  // ---------- Einsingen ----------
+
+  const einsingen = bestand.einsingen ?? KEINE_PLAENE
+  const einsingenRef = useRef(einsingen)
+  einsingenRef.current = einsingen
+  /** Je Probe der Plan, der gerade gespeichert wird. Kommt währenddessen eine Änderung dazu, geht danach nur der letzte Stand hinaus. */
+  const planLauf = useRef(new Map<string, { neu: string[]; fertig: Promise<boolean> }>())
+
+  const einsingenSetzen = useCallback(
+    (datum: string, einheiten: string[]) => {
+      const setze = (p: Plan | undefined) =>
+        setBestand((b) => {
+          const alt = b.einsingen ?? KEINE_PLAENE
+          return { ...b, einsingen: p ? mitPlan(alt, p) : alt.filter((x) => x.datum !== datum) }
+        })
+      setze({ datum, einheiten })
+      const da = planLauf.current.get(datum)
+      if (da) {
+        da.neu = einheiten
+        return da.fertig
+      }
+      let gespeichert = einsingenRef.current.find((p) => p.datum === datum)
+      const lauf = { neu: einheiten, fertig: Promise.resolve(true) }
+      planLauf.current.set(datum, lauf)
+      lauf.fertig = (async () => {
+        for (;;) {
+          const los = lauf.neu
+          const { error } = await speichern(() => supabase.from('einsingen').upsert({ datum, einheiten: los }, { onConflict: 'datum' }))
+          if (!error && lauf.neu !== los) {
+            gespeichert = { datum, einheiten: los }
+            continue
+          }
+          planLauf.current.delete(datum)
+          if (!error) return true
+          setze(gespeichert)
+          melde('Nicht gespeichert', error)
+          return false
+        }
+      })()
+      return lauf.fertig
+    },
+    [speichern, melde],
+  )
+
   // ---------- Hinweise ----------
 
   const hinweisAnlegen = useCallback(
@@ -548,6 +609,8 @@ export function DatenProvider({ children }: { children: ReactNode }) {
     hinweise,
     offeneHinweise,
     statistik,
+    einsingen,
+    einsingenSetzen,
     neuLaden,
     eintragen,
     entfernen,

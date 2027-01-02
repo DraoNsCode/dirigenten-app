@@ -26,9 +26,12 @@ export type Ansicht =
   | { v: 'thema'; id: string }
   /** stufe: aus der Auswahl geöffnet – diese Stufe steht offen und markiert da */
   | { v: 'familie'; id: string; stufe?: string }
-  // Reiter „Folien“: Übungen auswählen, Auswahl ordnen und als Probenfolien exportieren
+  // Reiter „Einsingen“ (intern „folien“): am PC links die Liste zum Auswählen, rechts der Plan; sonst der Plan, darüber die Liste
   | { v: 'folien' }
-  | { v: 'probe-auswahl' }
+  | { v: 'einsingen-liste' }
+  /** Bildschirmfüllend: Folien am Laptop vorführen, am Handy leiten. plan = „familie/einheit“ in der Reihenfolge */
+  | { v: 'leinwand'; datum: string; plan: string[] }
+  | { v: 'pult'; datum: string; plan: string[] }
 
 /** Einstellungen im Reiter Lieder; bleiben erhalten, solange die App offen ist */
 export type LiederEinstellung = {
@@ -73,7 +76,9 @@ export type Navigation = {
   reiter: (r: Reiter) => void
   /** Der Reiter, der gerade offen ist */
   aktiv: Reiter
-  /** In den Reiter „Übungen“ wechseln und dort diese Seite über der Liste öffnen (Handy und Tablet, aus „Folien“) */
+  /** Den Plan fürs Einsingen öffnen (aus dem Wochenplan); für welche Probe, steht in themen/auswahl.tsx */
+  zumEinsingen: () => void
+  /** In den Reiter „Übungen“ wechseln und dort diese Seite über der Liste öffnen (Handy und Tablet, aus „Einsingen“) */
   inUebungen: (a: Ansicht) => void
   /** Woche mit diesem Datum unter „Wochenplan“ öffnen */
   zurWoche: (datum: Date) => void

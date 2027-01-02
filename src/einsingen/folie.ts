@@ -1,4 +1,5 @@
-import { ereignisseAm, heute, iso, kurzDatum, plusTage } from '../kalender'
+import { heute, iso } from '../kalender'
+import { probeAb } from '../themen/plan'
 
 // Eine Probenfolie: der Folientitel, darüber die Phase als Dachzeile, darunter die Noten, eine Textzeile,
 // Stichpunkte oder nichts. Was auf der Folie einer Übung steht, legt themen/folie.ts fest.
@@ -15,20 +16,7 @@ export type Folie = {
 }
 
 /** Datum der nächsten Probe (heute, wenn heute Probe ist) */
-export function naechsteProbe(): Date {
-  const start = heute()
-  for (let i = 0; i < 60; i++) {
-    const d = plusTage(start, i)
-    if (ereignisseAm(d).some((e) => e.art === 'pr')) return d
-  }
-  return start
-}
+export const naechsteProbe = (): Date => probeAb(heute())
 
-/** Dachzeile im Reiter „Folien“: für welche Probe die Folien sind, wie im Wochenplan („Probe, Do 19.11.“) */
-export function probeZeile(): string {
-  const d = naechsteProbe()
-  return `Probe, ${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getDay()]} ${kurzDatum(d)}`
-}
-
-/** „Chorprobe 2026-11-19.pdf“ – nach der nächsten Probe benannt, wie Deckfolie und Fußzeile (Daniel, 17.11.2026) */
-export const folienDateiname = () => `Chorprobe ${iso(naechsteProbe())}.pdf`
+/** „Chorprobe 2026-11-19.pdf“ – nach der Probe benannt, wie Deckfolie und Fußzeile (Daniel, 17.11.2026) */
+export const folienDateiname = (probe: Date) => `Chorprobe ${iso(probe)}.pdf`

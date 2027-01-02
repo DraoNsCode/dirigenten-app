@@ -87,6 +87,7 @@ b, strong { font-weight: 700; }
   background-color: var(--nacht); -webkit-background-clip: text; background-clip: text;
 }
 body:has(.folien-ansicht, .mappe) .oberkante { background-color: #101c3c; }
+body:has(.leinwand) .oberkante { display: none; }
 
 /* ---------- Rahmen: Band, Leiste, Ansicht ---------- */
 .rahmen { height: 100%; height: 100dvh; display: flex; flex-direction: column; background: var(--nacht); }
@@ -575,7 +576,21 @@ dl.facts dd { margin: 0; }
 .auswahlknopf.drin { background: var(--haupt); border-color: var(--haupt); color: var(--auf-haupt); }
 .auswahlknopf { align-self: flex-start; }
 
-/* Bleibt unten sichtbar, solange etwas ausgewählt ist */
+/* Plan fürs Einsingen: Woher der Vorschlag stammt, steht vor der Liste. Am PC zeigt jede Zeile ihre Folie. */
+.plan-vorschlag { padding-left: 14px; border-left: 3px solid var(--gold); }
+.auswahl-liste.mit-folien .auswahl-punkt { align-items: center; gap: 16px; padding: 9px 0; }
+.auswahl-liste.mit-folien .num { width: 20px; text-align: right; }
+.plan-folie { flex: none; width: 146px; height: auto; aspect-ratio: 16 / 9; border-radius: 4px; background: #fbfaf6; box-shadow: 0 0 0 1px var(--strich); }
+.probenwahl .wann { font-weight: 700; }
+.app.breit .detail-bereich .probenwahl { flex: 0 1 320px; }
+.einsingen-zeile .title { display: inline-flex; align-items: center; gap: 7px; }
+.einsingen-zeile .title svg { flex: none; color: var(--akzent); }
+.einsingen-zeile .meta { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.einsingen-zeile + .empty { padding-top: 12px; }
+.einsingen-zeile > svg { margin-right: -6px; color: var(--leise); }
+.gekippt { display: inline-flex; transform: rotate(180deg); }
+
+/* Bleibt unten sichtbar, solange die Liste zum Auswählen offen ist */
 .auswahl-leiste { position: sticky; bottom: 12px; z-index: 2; margin-top: auto; padding-top: 6px; }
 .auswahl-leiste .primary { box-shadow: 0 6px 22px rgba(0, 0, 0, .3); }
 .blatt:has(.auswahl-leiste) { padding-bottom: 12px; }
@@ -735,6 +750,68 @@ body:has(.auswahl-leiste) .toast { bottom: calc(160px + env(safe-area-inset-bott
 ul.mappe-blende li { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px 18px; }
 ul.mappe-blende p { white-space: pre-wrap; }
 ul.mappe-blende .tag { color: #f2c25f; }
+
+/* ---------- Einsingen leiten (Pult): bildschirmfüllend, oben was dran ist, in der Mitte die Ansage, unten geht es weiter ---------- */
+.leiten { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--nacht); }
+.leiten > .buehne { flex: none; padding-bottom: calc(var(--rundung) + 12px); }
+.leiten > .buehne > .innen { gap: 2px; }
+.leiten-kopf { display: flex; align-items: center; gap: 4px; min-height: 48px; margin: 0 -10px 2px; }
+.leiten-ort { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; border: 0; background: transparent; font-weight: 700; font-variant-numeric: tabular-nums; }
+.leiten-leinwand { margin-left: auto; padding-right: 10px; display: inline-flex; align-items: center; gap: 8px; font-size: var(--klein); color: var(--leise); }
+.leiten-leinwand::before { content: ''; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--strich-stark); }
+.leiten-leinwand.da { color: var(--text); }
+.leiten-leinwand.da::before { border-color: var(--gold); background: var(--gold); }
+.leiten-unter { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+.leiten-unter .ghost { flex: none; min-height: 44px; padding: 0 16px; }
+.leiten .unter { color: var(--leise); }
+.leiten > .blatt { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: 30px; padding-bottom: 24px; }
+.leiten .th-ansage p { font-size: 1.45rem; }
+.leiten-aenderung { display: flex; flex-direction: column; gap: 4px; }
+.leiten-aenderung p { font-size: var(--gross); font-weight: 700; line-height: 1.4; }
+.leiten-nr { width: 1.6em; }
+.leiten-leiste {
+  flex: none; --grund: var(--nacht); --text: #f5ecd4; --leise: #c9cbd2; --strich-stark: rgba(245, 236, 212, .55); --haupt: #f5ecd4; --auf-haupt: #1a2f5a; --knopf: 60px;
+  position: relative; z-index: 3; background: var(--nacht); color: var(--text); color-scheme: dark;
+  padding: 10px max(16px, env(safe-area-inset-right, 0px)) max(14px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.leiten-leiste > .innen { gap: 10px; }
+.leiten-stufen { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.leiten-stufe { min-width: 0; min-height: 54px; display: flex; align-items: center; gap: 9px; padding: 6px 12px; border: 1.5px solid var(--strich-stark); border-radius: var(--ecke); background: transparent; text-align: left; }
+.leiten-stufe > svg, .leiten-stufe > .gekippt { flex: none; }
+.leiten-stufe > span:last-child, .leiten-weiter .primary > span { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.leiten-leiste small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; font-weight: 400; color: var(--leise); }
+.leiten-stufe:disabled { opacity: .45; }
+.leiten-weiter { display: flex; align-items: center; gap: 10px; }
+.leiten-weiter .rundbtn:disabled { opacity: .4; }
+.leiten-weiter .primary { flex: 1; min-width: 0; min-height: 60px; }
+.leiten-weiter .primary > span { flex: 1; text-align: left; }
+.leiten-weiter .primary small { color: inherit; opacity: .8; }
+/* Handy quer und Tablet: eine Reihe genügt */
+@media (min-width: 600px) { .leiten-leiste > .innen { flex-direction: row; } .leiten-stufen { flex: 1.1; } .leiten-weiter { flex: 1; } }
+@media (orientation: landscape) and (max-height: 500px) {
+  .leiten > .buehne > .innen { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 18px; }
+  .leiten-kopf { grid-row: 1 / 3; margin-bottom: 0; } .leiten-leinwand { margin-left: 0; } .leiten h1 { font-size: 1.5rem; align-self: end; } .leiten-unter { align-self: start; min-height: 0; } .leiten-unter .ghost { margin-top: -30px; }
+  .leiten .innen { max-width: 860px; }
+}
+
+/* ---------- Vorführen (Leinwand): nur die Folie; die Bedienung erscheint mit der Maus ---------- */
+/* Der Grund ist der der Folien: Passt das Seitenverhältnis nicht, sieht man keinen Rand */
+.leinwand { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: #fbfaf6; color: #1a2236; color-scheme: light; cursor: default; }
+.leinwand.ruhig { cursor: none; }
+.leinwand > canvas { display: block; max-width: 100%; max-height: 100%; aspect-ratio: 16 / 9; width: min(100vw, 100vh * 16 / 9); }
+.leinwand > canvas[hidden] { display: none; }
+.leinwand-wort { padding: 24px; text-align: center; }
+.leinwand-leiste {
+  position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: calc(100% - 32px); display: flex; align-items: center; gap: 4px; padding: 6px 8px;
+  border-radius: 34px; background: #101c3c; color: #f5ecd4; box-shadow: 0 8px 26px rgba(0, 0, 0, .28);
+}
+.leinwand.ruhig .leinwand-leiste { visibility: hidden; }
+.leinwand-leiste button { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 44px; height: 44px; padding: 0 12px; border: 0; border-radius: 24px; background: transparent; font-weight: 700; }
+.leinwand-leiste button:disabled { opacity: .4; }
+.leinwand-leiste button:not(:disabled):hover { background: rgba(245, 236, 212, .16); }
+.leinwand-ort { min-width: 0; width: 280px; display: flex; flex-direction: column; text-align: center; line-height: 1.2; }
+.leinwand-ort strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.leinwand-ort span { font-size: var(--klein); color: #c9cbd2; }
 
 /* ---------- Maus: Rückmeldung beim Überfahren ---------- */
 @media (hover: hover) and (pointer: fine) {

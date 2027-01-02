@@ -57,6 +57,13 @@ export type Database = {
           },
         ]
       }
+      /** Einsingen je Probe: Übungen („familie/einheit“) in der Reihenfolge der Folien */
+      einsingen: {
+        Row: { datum: string; einheiten: string[] }
+        Insert: { datum: string; einheiten?: string[] }
+        Update: { datum?: string; einheiten?: string[] }
+        Relationships: []
+      }
       hinweise: {
         Row: {
           art: string

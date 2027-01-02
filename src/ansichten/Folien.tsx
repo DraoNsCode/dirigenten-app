@@ -1,29 +1,29 @@
 import { useMemo, useState } from 'react'
 import { Seite } from '../bausteine'
-import { probeZeile } from '../einsingen/folie'
+import { ausIso, kurzDatum } from '../kalender'
 import { useNav } from '../navigation'
 import { useInhalt } from '../themen/daten'
 import { useThemenAuswahl } from '../themen/auswahl'
 import { gewaehltText } from '../themen/folie'
-import { Ladezustand, ThemenLeiste } from '../themen/Teile'
+import { Ladezustand, PlanLeiste } from '../themen/Teile'
 import { Runter } from '../symbole'
 import type { Familie } from '../themen/typen'
 
-// Reiter „Folien“ (Daniel, 18.11.2026): möglichst schnelles und übersichtliches Auswählen und Export der Probenfolien.
-// Gelesen wird im Reiter „Übungen“. Später kommen die Lieder als zweiter Block dazu.
+// Übungen fürs Einsingen auswählen (Daniel, 18.11.2026: möglichst schnell und übersichtlich). Gelesen wird im Reiter „Übungen“.
+// Am PC steht die Liste im Reiter „Einsingen“ links neben dem Plan, auf Handy und Tablet liegt sie über dem Plan (ueberPlan).
 // Aufbau (Claudes Vorschlag, noch nicht beurteilt):
 // - Block „Übungen“, nach Themen gegliedert (wie im Reiter „Übungen“; Thema und Phase entsprechen sich). Die Themen
 //   sind eingeklappt und lassen sich aufklappen (Daniel, 18.11.2026); im Kopf steht nur, wie viel daraus ausgewählt
 //   ist (Daniel: keine Zahl der Übungen).
 //   Aufgeklappt bleibt, solange die App offen ist.
 // - Je Familie eine Zeile: links der Name, rechts kleine Schalter für die Grundübung (G) und die Stufen (1, 2, …).
-//   Unter dem Namen steht, was ausgewählt ist.
+//   Unter dem Namen steht, was ausgewählt ist, sonst wann die Übung zuletzt dran war.
 // - Ein Tipp auf den Namen öffnet die Familienseite: am PC rechts, auf Handy und Tablet im Reiter „Übungen“
-//   (Daniel, 18.11.2026); zurück in „Folien“ über den Reiter.
-// - Schmal: Leiste unten „Auswahl (n): Folien erstellen“. Breit: rechts steht immer die Auswahl mit dem Export.
+//   (Daniel, 18.11.2026); zurück in „Einsingen“ über den Reiter.
 
-export default function FolienListe() {
+export default function FolienListe({ ueberPlan }: { ueberPlan?: boolean }) {
   const { stand, neuLaden } = useInhalt()
+  const plan = useThemenAuswahl()
   const d = stand.art === 'bereit' ? stand.d : null
 
   // Themen mit ihren Familien in der Reihenfolge des Reiters „Übungen“; Familien ohne Thema am Ende
@@ -45,7 +45,12 @@ export default function FolienListe() {
   }
 
   return (
-    <Seite titel="Folien" unter={probeZeile()} bild="pult">
+    <Seite
+      zurueck={ueberPlan ? 'Einsingen' : undefined}
+      titel={ueberPlan ? 'Übungen auswählen' : 'Einsingen'}
+      unter={ueberPlan ? `für die Probe am ${plan.tag}` : `Übungen auswählen für ${plan.tag}`}
+      bild={ueberPlan ? undefined : 'pult'}
+    >
       <Ladezustand stand={stand} neuLaden={neuLaden} />
 
       {d && (
@@ -58,7 +63,7 @@ export default function FolienListe() {
           </div>
         </>
       )}
-      <ThemenLeiste />
+      {ueberPlan && <PlanLeiste />}
     </Seite>
   )
 }
@@ -107,7 +112,14 @@ function FamilienZeile({ f }: { f: Familie }) {
   const gewaehlt = auswahl.vonFamilie(f.id)
   const offen = nav.detail?.v === 'familie' && nav.detail.id === f.id
   const einheiten = [{ id: 'grund', kurz: 'G', name: `Grundübung: ${f.grund.name}` }, ...f.stufen.map((s, i) => ({ id: s.id, kurz: String(i + 1), name: `Stufe ${i + 1}: ${s.name}` }))]
-  const unter = gewaehlt.length ? gewaehltText(f, gewaehlt) : f.grund.name !== f.name ? f.grund.name : ''
+  const z = auswahl.zuletzt.get(f.id)
+  const unter = gewaehlt.length
+    ? gewaehltText(f, gewaehlt)
+    : z
+      ? `zuletzt ${kurzDatum(ausIso(z.datum))} (${einheiten.filter((e) => z.einheiten.includes(e.id)).map((e) => e.kurz).join(', ')})`
+      : auswahl.zuletzt.size
+        ? 'noch nicht gesungen'
+        : ''
 
   return (
     <li className="fo-familie">

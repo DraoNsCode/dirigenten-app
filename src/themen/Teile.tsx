@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useMeldung } from '../meldung'
 import { useNav, type Ansicht } from '../navigation'
-import { Folien, Haken, Plus, Rechts, Runter } from '../symbole'
+import { Haken, Plus, Runter } from '../symbole'
 import { Fehlerkarte } from '../bausteine'
 import { useThemenAuswahl } from './auswahl'
 import type { InhaltStand } from './daten'
@@ -31,9 +31,9 @@ export function zurueckText(vorher: Ansicht | undefined, themaName?: (id: string
     case 'vorbereiten':
       return 'Übungen'
     case 'folien':
-      return 'Folien'
-    case 'probe-auswahl':
-      return 'Auswahl'
+      return 'Einsingen'
+    case 'einsingen-liste':
+      return 'Übungen auswählen'
     case 'thema':
       return themaName?.(vorher.id) ?? 'Thema'
     default:
@@ -79,10 +79,10 @@ export function ThemenWahlKnopf({ wahl, name }: { wahl: Wahl; name: string }) {
       type="button"
       className={'ein-wahl' + (drin ? ' drin' : '')}
       aria-pressed={drin}
-      aria-label={drin ? `${name} aus der Auswahl nehmen` : `${name} zur Auswahl`}
+      aria-label={drin ? `${name} aus dem Einsingen am ${auswahl.tag} nehmen` : `${name} ins Einsingen am ${auswahl.tag} aufnehmen`}
       onClick={() => {
         const jetzt = auswahl.umschalten(wahl)
-        zeige(jetzt ? `Zur Auswahl hinzugefügt (${auswahl.schluessel.length + 1})` : 'Aus der Auswahl genommen')
+        zeige(jetzt ? `Im Einsingen am ${auswahl.tag} (${auswahl.schluessel.length + 1} Übungen)` : `Aus dem Einsingen am ${auswahl.tag} genommen`)
       }}
     >
       {drin ? <Haken size={18} /> : <Plus size={18} />}
@@ -90,23 +90,14 @@ export function ThemenWahlKnopf({ wahl, name }: { wahl: Wahl; name: string }) {
   )
 }
 
-/** Leiste unten im Reiter „Folien“, solange etwas ausgewählt ist. Breit nicht: Dort steht die Auswahl rechts. */
-export function ThemenLeiste() {
-  const auswahl = useThemenAuswahl()
+/** Leiste unten in der Liste zum Auswählen: zurück zum Plan. Breit nicht, dort steht der Plan rechts daneben. */
+export function PlanLeiste() {
   const nav = useNav()
-  const n = auswahl.schluessel.length
-  if (!n || nav.aktiv !== 'folien' || nav.layout === 'breit') return null
+  const n = useThemenAuswahl().schluessel.length
   return (
     <div className="auswahl-leiste">
-      <button
-        type="button"
-        className="primary links"
-        aria-current={nav.detail?.v === 'probe-auswahl' ? 'true' : undefined}
-        onClick={() => nav.geh({ v: 'probe-auswahl' })}
-      >
-        <Folien />
-        <span>Auswahl ({n}): Folien erstellen</span>
-        <Rechts size={18} />
+      <button type="button" className="primary" onClick={nav.zurueck}>
+        Fertig, {n === 1 ? '1 Übung' : `${n} Übungen`} im Plan
       </button>
     </div>
   )

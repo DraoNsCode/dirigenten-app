@@ -5,6 +5,9 @@ import {
   ereignisseDerWoche,
   ereignisTitel,
   heute,
+  iso,
+  ausIso,
+  kurzDatum,
   kalenderwoche,
   montagVon,
   plusTage,
@@ -19,9 +22,12 @@ import {
 } from '../kalender'
 import { useMeldung } from '../meldung'
 import { useNav } from '../navigation'
-import { Kreuz, Links, Noten, Plus, Rechts, Runter, Teilen, Uebernehmen, Wochen } from '../symbole'
+import { Kreuz, Links, Noten, Plus, Rechts, Runter, Stimmgabel, Teilen, Uebernehmen, Wochen } from '../symbole'
 import { useTag } from '../tag'
 import { terminText, textTeilen } from '../teilen'
+import { useThemenAuswahl } from '../themen/auswahl'
+import { useInhalt } from '../themen/daten'
+import { wahlAus } from '../themen/folie'
 import { useZiehen, vorschau, type Geist as GeistDaten, type Griff, type Zug } from './ziehen'
 
 // Startseite „Wochenplan“. In der laufenden Woche steht auf der Bühne der Termin, der als Nächstes dran ist, mit seinen
@@ -201,6 +207,37 @@ function Geist({ geist, geistRef }: { geist: GeistDaten<number>; geistRef: RefOb
   )
 }
 
+/** Bei der Probe vorneweg: womit eingesungen wird. Öffnet den Plan dieser Probe. */
+function EinsingenZeile({ ev }: { ev: Ereignis }) {
+  const nav = useNav()
+  const plan = useThemenAuswahl()
+  const { stand } = useInhalt()
+  const { einheiten, vom } = plan.planAm(ev.iso)
+  const familien = [...new Set(einheiten.map((s) => wahlAus(s).familie))]
+  const d = stand.art === 'bereit' ? stand.d : null
+  const namen = d ? familien.flatMap((f) => d.familie.get(f)?.name ?? []).join(', ') : familien.length === 1 ? '1 Übung' : `${familien.length} Übungen`
+  const text = vom ? `noch nicht geplant, Vorschlag wie am ${kurzDatum(ausIso(vom))}` : namen || (ev.iso < iso(heute()) ? 'nicht eingetragen' : 'noch nicht geplant')
+  return (
+    <div className="row einsingen-zeile">
+      <button
+        className="main"
+        type="button"
+        onClick={() => {
+          plan.setDatum(ev.iso)
+          nav.zumEinsingen()
+        }}
+      >
+        <span className="title">
+          <Stimmgabel size={18} />
+          Einsingen
+        </span>
+        <span className="meta">{text}</span>
+      </button>
+      <Rechts size={18} />
+    </div>
+  )
+}
+
 function Termin({
   ev,
   probenLieder,
@@ -333,6 +370,7 @@ function Termin({
           <span className="datum">{tagKurz(ev.datum)}</span>
         </div>
       )}
+      {istProbe && <EinsingenZeile ev={ev} />}
       {liste.length === 0 && (
         <p className="empty">{istProbe ? 'Noch keine Lieder vorgemerkt.' : 'Noch keine Lieder eingetragen.'}</p>
       )}

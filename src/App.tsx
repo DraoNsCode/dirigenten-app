@@ -42,11 +42,15 @@ import ThemaSeite from './ansichten/ThemaSeite'
 import FamilieSeite from './ansichten/FamilieSeite'
 import { InhaltProvider } from './themen/daten'
 import { ThemenAuswahlProvider } from './themen/auswahl'
-import ProbeAuswahl from './ansichten/ProbeAuswahl'
+import Einsingen from './ansichten/Einsingen'
+import Leinwand from './ansichten/Leinwand'
+import Pult from './ansichten/Pult'
 import FolienListe from './ansichten/Folien'
 import { IST_IOS, useZurueckWischen, VERSATZ } from './wischen'
 
-type NotenAnsicht = Extract<Ansicht, { v: 'noten' }>
+/** Ansichten, die bildschirmfüllend über allem liegen; darunter bleibt alles, wie es war */
+type Vollbild = Extract<Ansicht, { v: 'noten' | 'leinwand' | 'pult' }>
+const istVollbild = (a: Ansicht): a is Vollbild => a.v === 'noten' || a.v === 'leinwand' || a.v === 'pult'
 
 const START: Record<Reiter, Ansicht> = {
   woche: { v: 'woche' },
@@ -258,7 +262,7 @@ function Hauptansicht({ email }: { email: string }) {
   const { unterlage, rahmenRef, unterlageRef, schleierRef } = useZurueckWischen({
     kannZurueck: () => {
       const s = aktuell.current.stapel
-      return layoutRef.current !== 'breit' && s.length > 1 && s[s.length - 1].v !== 'noten'
+      return layoutRef.current !== 'breit' && s.length > 1 && !istVollbild(s[s.length - 1])
     },
     ansicht,
     zurueck,
@@ -317,9 +321,10 @@ function Hauptansicht({ email }: { email: string }) {
     if (detailRef.current) detailRef.current.scrollTop = w.detail
   }, [reiter])
 
-  // Die Notenmappe liegt als oberste Ebene bildschirmfüllend über allem; darunter bleibt alles, wie es war
-  const mappe = stapel[stapel.length - 1].v === 'noten' ? (stapel[stapel.length - 1] as NotenAnsicht) : undefined
-  const sicht = useMemo(() => (mappe ? stapel.slice(0, -1) : stapel), [stapel, mappe])
+  // Notenmappe, Leinwand und Pult liegen als oberste Ebene bildschirmfüllend über allem; darunter bleibt alles, wie es war
+  const oberste = stapel[stapel.length - 1]
+  const vollbild = istVollbild(oberste) ? oberste : undefined
+  const sicht = useMemo(() => (vollbild ? stapel.slice(0, -1) : stapel), [stapel, vollbild])
   const wurzel = sicht[0]
   const oben = sicht[sicht.length - 1]
   const detail = sicht.length > 1 ? oben : undefined
@@ -329,7 +334,7 @@ function Hauptansicht({ email }: { email: string }) {
       // Breit: eine neue Ansicht ersetzt die rechte Seite; sonst liegt sie auf dem Stapel
       geh: (a) => {
         const s = aktuell.current.stapel
-        if (!breit || a.v === 'noten') vorwaerts([...s, a])
+        if (!breit || istVollbild(a)) vorwaerts([...s, a])
         else if (s.length > 1) ersetzeOben([s[0], a])
         else vorwaerts([s[0], a])
       },
@@ -347,6 +352,11 @@ function Hauptansicht({ email }: { email: string }) {
         merkeReiter()
         const g = gemerkt.current.uebungen
         neuBeginnen('uebungen', [START.uebungen, a], [g?.scroll[0] ?? 0])
+      },
+      zumEinsingen: () => {
+        if (aktuell.current.reiter !== 'folien') merkeReiter()
+        delete gemerkt.current.folien
+        neuBeginnen('folien', [START.folien])
       },
       zurWoche: (datum) => {
         setWoche(wochenAbstand(datum, heute()))
@@ -408,10 +418,12 @@ function Hauptansicht({ email }: { email: string }) {
       case 'familie':
         return <FamilieSeite key={`${a.id}:${a.stufe ?? ''}`} id={a.id} stufe={a.stufe} />
       case 'folien':
-        return <FolienListe />
-      case 'probe-auswahl':
-        return <ProbeAuswahl />
+        return breit ? <FolienListe /> : <Einsingen />
+      case 'einsingen-liste':
+        return breit ? <Einsingen fest /> : <FolienListe ueberPlan />
       case 'noten':
+      case 'leinwand':
+      case 'pult':
         return null
     }
   }
@@ -422,7 +434,7 @@ function Hauptansicht({ email }: { email: string }) {
     <NavKontext.Provider value={nav}>
       <div className="rahmen">
         <Zustand />
-        <div className={`app ${layout}`} inert={!!mappe}>
+        <div className={`app ${layout}`} inert={!!vollbild}>
           {layout !== 'schmal' && <Leiste aktiv={reiter} onWechsel={wechsleReiter} seitlich />}
           {breit ? (
             <>
@@ -462,7 +474,9 @@ function Hauptansicht({ email }: { email: string }) {
           )}
           {layout === 'schmal' && <Leiste aktiv={reiter} onWechsel={wechsleReiter} />}
         </div>
-        {mappe && <Notenmappe {...mappe} />}
+        {vollbild?.v === 'noten' && <Notenmappe {...vollbild} />}
+        {vollbild?.v === 'leinwand' && <Leinwand datum={vollbild.datum} plan={vollbild.plan} />}
+        {vollbild?.v === 'pult' && <Pult datum={vollbild.datum} plan={vollbild.plan} />}
       </div>
     </NavKontext.Provider>
   )
@@ -477,7 +491,7 @@ function OhneDetail({ reiter }: { reiter: Reiter }) {
     case 'menue':
       return <Ueberblick fest />
     case 'folien':
-      return <ProbeAuswahl fest />
+      return <Einsingen fest />
     case 'uebungen':
       return <ErstesThema />
     default:

@@ -4,7 +4,7 @@ import { folienDateiname } from './folie'
 import FolienAnsicht from './FolienAnsicht'
 
 // Karte „Probenfolien“: das PDF erzeugen und öffnen, teilen oder herunterladen.
-// Genutzt von der Auswahlseite (ansichten/ProbeAuswahl.tsx).
+// Genutzt vom Plan fürs Einsingen (ansichten/Einsingen.tsx), als Reserve zum Vorführen.
 
 type ExportStand =
   | { art: 'bereit' }
@@ -16,7 +16,16 @@ type ExportStand =
  * PDF erzeugen; danach öffnen, teilen (Handy) oder herunterladen. Teilen braucht ein eigenes Antippen.
  * `kennung` beschreibt die Auswahl: ändert sie sich, gilt das fertige PDF nicht mehr.
  */
-export default function Export({ kennung, erzeuge }: { kennung: string; erzeuge: (fortschritt: (n: number, m: number) => void) => Promise<Blob> }) {
+export default function Export({
+  kennung,
+  probe,
+  erzeuge,
+}: {
+  kennung: string
+  /** Tag der Probe, für den Dateinamen */
+  probe: Date
+  erzeuge: (fortschritt: (n: number, m: number) => void) => Promise<Blob>
+}) {
   const [stand, setStand] = useState<ExportStand>({ art: 'bereit' })
   const [ansehen, setAnsehen] = useState(false)
   const schliessen = useCallback(() => setAnsehen(false), [])
@@ -30,7 +39,7 @@ export default function Export({ kennung, erzeuge }: { kennung: string; erzeuge:
     setStand({ art: 'laeuft', n: 0, m: 0 })
     try {
       const blob = await erzeuge((n, m) => setStand({ art: 'laeuft', n, m }))
-      const datei = new File([blob], folienDateiname(), { type: 'application/pdf' })
+      const datei = new File([blob], folienDateiname(probe), { type: 'application/pdf' })
       setStand({ art: 'fertig', url: URL.createObjectURL(blob), datei })
     } catch (err) {
       setStand({ art: 'fehler', text: err instanceof Error ? err.message : String(err) })
@@ -56,7 +65,7 @@ export default function Export({ kennung, erzeuge }: { kennung: string; erzeuge:
   return (
     <section className="card export" aria-label="Probenfolien">
       {stand.art === 'bereit' && (
-        <button className="primary" type="button" onClick={erzeugen}>
+        <button className="ghost" type="button" onClick={erzeugen}>
           <Uebernehmen />
           Als PDF exportieren
         </button>
