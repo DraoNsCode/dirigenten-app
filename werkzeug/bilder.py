@@ -2,7 +2,7 @@
 
 Quellen: werkzeug/bilder/*.webp und das App-Bild werkzeug/symbol.webp (Hand mit Stab). Ziel: src/bilder/*.webp mit
 durchsichtigem Grund. Gemalt mit Z-Image-Turbo (Apache 2.0), Seeds 11 (Liederbuch), 12 (Stimmgabel), 13 (Pult),
-14 (Metronom). Gemeinsame Eingabe: "Painterly oil painting with visible brush strokes, <Gegenstand>. Complete object,
+14 (Metronom), 21 (Kalender). Gemeinsame Eingabe: "Painterly oil painting with visible brush strokes, <Gegenstand>. Complete object,
 centered, nothing cut off, warm light from the upper left, isolated on a plain uniform solid dark navy blue background,
 no text, no letters".
 """
@@ -59,3 +59,5 @@ frei(HIER / 'bilder/pult.webp', 'pult', (90, 210, 810, 1152), 460,
      sicher_drin=[[(125, 552), (690, 593), (718, 622), (150, 574)], [(712, 330), (782, 262), (722, 610), (668, 582)],
                   [(428, 605), (462, 605), (462, 690), (470, 800), (462, 900), (430, 900), (420, 800), (428, 690)]])
 frei(HIER / 'bilder/metronom.webp', 'metronom', (190, 80, 700, 1090), 340)
+frei(HIER / 'bilder/kalender.webp', 'kalender', (215, 145, 860, 920), 400,
+     sicher_drin=[[(735, 240), (790, 225), (835, 775), (730, 880), (715, 890), (745, 740)], [(275, 735), (700, 785), (715, 890), (255, 835)]])

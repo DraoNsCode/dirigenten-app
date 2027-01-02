@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from 'react'
 import hand from './bilder/hand.webp'
+import kalender from './bilder/kalender.webp'
 import liederbuch from './bilder/liederbuch.webp'
 import metronom from './bilder/metronom.webp'
 import pult from './bilder/pult.webp'
@@ -14,6 +15,7 @@ import { Info, Kreuz, Links, Lupe } from './symbole'
 /** Gemalte Bilder mit Breite und Höhe, damit beim Laden nichts springt (werkzeug/bilder.py) */
 const BILDER = {
   hand: [hand, 640, 636],
+  kalender: [kalender, 400, 481],
   liederbuch: [liederbuch, 560, 355],
   stimmgabel: [stimmgabel, 330, 684],
   pult: [pult, 460, 611],
@@ -52,7 +54,8 @@ export function Seite({
   unter?: ReactNode
   /** Knopf neben dem Titel */
   rechts?: ReactNode
-  bild?: BildName
+  /** steht klein neben dem Titel; die Hand gibt es nur auf der Anmeldung */
+  bild?: Exclude<BildName, 'hand'>
   /** weiterer Inhalt der Bühne */
   buehne?: ReactNode
   children?: ReactNode
@@ -60,7 +63,6 @@ export function Seite({
   return (
     <div className="flaechen">
       <div className="buehne">
-        {bild === 'hand' && <Bild name="hand" />}
         <div className="innen">
           {(kopfzeile || zurueck) && <div className="kopfzeile">{kopfzeile ?? <Zurueck text={zurueck!} />}</div>}
           <header className={'titelzeile' + (kopfzeile || zurueck ? '' : ' ohne-zurueck')}>
@@ -70,7 +72,7 @@ export function Seite({
               {unter && <div className="unter">{unter}</div>}
             </div>
             {rechts}
-            {bild && bild !== 'hand' && <Bild name={bild} />}
+            {bild && <Bild name={bild} />}
           </header>
           {buehne}
         </div>

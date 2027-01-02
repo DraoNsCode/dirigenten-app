@@ -36,7 +36,7 @@ Dieselbe Formensprache wie die Sänger-App („Bühne und Blatt“), hier im Bla
 - Hell oder dunkel: Im Menü wählt man je Gerät „Wie das Gerät“ (Vorgabe), „Hell“ oder „Dunkel“ (`src/darstellung.ts`).
 - Damit alle Listen gleich aussehen: `›` öffnet eine Seite, `⌄` klappt an Ort und Stelle auf. Eine Linie steht unter einer Zeile, nie über der ersten. Nummer und Titel stehen auf derselben Schriftlinie, Zeichen am Zeilenende schließen mit dem rechten Rand ab.
 - Wiederkehrende Maße (`--klein`, `--neben`, `--gross`, `--zeile`, `--knopf`, `--ecke`) stehen oben in `src/styles.css`. Symbole haben in jeder Größe dieselbe Strichstärke (`src/symbole.tsx`).
-- Bilder: die Hand vom App-Bild und vier gemalte Gegenstände (`werkzeug/bilder/`). `werkzeug/bilder.py` stellt sie frei und legt sie in `src/bilder/` ab.
+- Bilder: fünf gemalte Gegenstände (`werkzeug/bilder/`), je Hauptansicht einer, klein neben dem Titel. Die Hand vom App-Bild steht nur auf der Anmeldung; im Wochenplan lenkte sie ab (Daniel, 02.01.2027). `werkzeug/bilder.py` stellt sie frei und legt sie in `src/bilder/` ab.
 - Oberer Rand auf dem iPhone: Der unsichtbare Streifen `.oberkante` (`index.html`, `src/styles.css`) verhindert, dass iOS dort eine Unschärfe über die oberste Zeile legt. Nicht entfernen.
 - Barlow bleibt nur für die Silben unter den Noten. Die Folien-PDFs haben eigene Schriften und sind unverändert.
 

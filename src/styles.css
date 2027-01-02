@@ -135,13 +135,14 @@ h1.lang { font-size: 1.8rem; line-height: 1.14; }
 }
 .back.schliessen { gap: 8px; padding-left: 6px; }
 
-/* Gemalte Bilder: ganze Gegenstände stehen rechts neben dem Titel; die Hand kommt vom Rand und steht hinter der Blattkante */
+/* Gemalte Bilder: ganze Gegenstände stehen klein rechts neben dem Titel. Nur auf der Anmeldung kommt die Hand groß vom Rand und
+   steht hinter der Blattkante; im Wochenplan lenkte sie ab (Daniel, 02.01.2027) */
 .buehne-bild { display: block; flex: none; pointer-events: none; -webkit-user-select: none; user-select: none; }
 .titelzeile .buehne-bild { align-self: flex-end; height: auto; width: 128px; margin: -8px -4px -6px 0; }
 .titelzeile .buehne-bild.stimmgabel { width: 62px; margin-right: 14px; margin-bottom: -26px; }
 .titelzeile .buehne-bild.pult { width: 104px; margin-right: 6px; margin-bottom: -30px; }
 .titelzeile .buehne-bild.metronom { width: 66px; margin-right: 14px; margin-bottom: -22px; }
-.buehne-bild.hand { position: absolute; z-index: 0; right: 0; bottom: 0; width: clamp(110px, 80vw - 138px, 230px); height: auto; transform: scaleX(-1); }
+.titelzeile .buehne-bild.kalender { width: 78px; margin: -14px 2px -8px 0; }
 
 /* Leiste unten: Abstand zum unteren Rand, damit keine System-Gesten ausgelöst werden */
 .tabs {
@@ -393,9 +394,14 @@ progress::-moz-progress-bar { background: var(--balken); }
 .wochenwahl { display: flex; align-items: center; justify-content: space-between; flex: 1; margin: 0 -9px; }
 .wochenwahl .wann { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--text); white-space: nowrap; }
 .wochenwahl .wann svg { flex: none; color: var(--akzent); }
-.dran { display: flex; flex-direction: column; gap: 14px; }
-.dran-knoepfe { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-height: 128px; padding-right: 130px; }
-.dran-knoepfe .reihe { display: flex; align-items: center; gap: 10px; }
+.dran { display: flex; flex-direction: column; gap: 14px; container-type: inline-size; }
+/* Noten, Eintragen und Teilen stehen auch auf dem Handy in einer Reihe. Ist es schmaler, rücken sie zusammen; reicht das nicht,
+   steht „Teilen“ neben „Noten“ statt allein in der zweiten Reihe */
+.dran-knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 8px; min-height: 48px; }
+.dran-knoepfe > :is(.primary, .ghost) { padding-inline: 15px; gap: 7px; }
+@container (max-width: 348px) { .dran-knoepfe { column-gap: 6px; } .dran-knoepfe > :is(.primary, .ghost) { padding-inline: 10px; font-size: .9rem; gap: 5px; } }
+@container (max-width: 302px) { .dran-knoepfe > .ghost { order: 1; } }
+.am-stueck { white-space: nowrap; }
 .termin { display: flex; flex-direction: column; }
 .termin .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 12px; }
 .termin .actions .ghost { padding: 0 15px; gap: 7px; }
@@ -623,6 +629,8 @@ html.wischt .app { overflow: hidden; }
 .app.breit .liste-bereich .buehne, .app.breit .liste-bereich .blatt { padding: 0 clamp(44px, 4vw, 60px) 0 calc(96px + 28px + env(safe-area-inset-left, 0px)); background: transparent; border-radius: 0; margin: 0; overflow: visible; }
 .app.breit .liste-bereich .buehne { padding-top: 22px; padding-bottom: 8px; }
 .app.breit .liste-bereich .buehne-bild { margin-bottom: 0; }
+/* Zwischen dem nächsten Termin und den übrigen derselbe Abstand wie zwischen zwei Terminen */
+.app.breit .liste-bereich .wochen .buehne { padding-bottom: 14px; }
 .app.breit .liste-bereich .blatt { padding-top: 16px; padding-bottom: 32px; }
 .app.breit .detail-bereich {
   position: relative; z-index: 2; margin-left: -30px; background: var(--blatt); border-radius: 44px 0 0 44px / 50% 0 0 50%;
@@ -636,14 +644,6 @@ html.wischt .app { overflow: hidden; }
 .app.breit .detail-bereich .primary.kurz { min-width: 0; }
 .app.breit .detail-bereich .titelzeile.ohne-zurueck { padding-top: 14px; }
 .app.breit .detail-bereich .buehne-bild { display: none; }
-.app.mittel .buehne:has(.row) > .hand { width: 185px; }
-.app.breit .liste-bereich .buehne > .hand { width: clamp(130px, 14.5vw, 230px); }
-/* Mit Liedern bleibt der Taktstock neben den Knöpfen und ragt nicht in die Zeilen */
-.app.breit .liste-bereich .buehne:has(.row) > .hand { width: 142px; }
-.app.breit .liste-bereich .buehne:has(> .hand) {
-  overflow: hidden; padding-bottom: 0;
-  background: linear-gradient(var(--strich), var(--strich)) right bottom / calc(100% - 124px) 1px no-repeat;
-}
 .leer-bereich { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 40px 48px 40px 84px; text-align: center; color: var(--leise); }
 .leer-bereich p { max-width: 340px; }
 @media (min-width: 1500px) {
@@ -660,7 +660,7 @@ body:has(.auswahl-leiste) .toast { bottom: calc(160px + env(safe-area-inset-bott
 .login .buehne { min-height: calc(clamp(180px, 56vw, 300px) + 112px); display: flex; align-items: flex-start; padding-top: calc(40px + env(safe-area-inset-top, 0px)); }
 .login .buehne .innen { max-width: 420px; }
 .login .buehne h1 { font-size: 2.5rem; }
-.login .buehne-bild.hand { width: clamp(180px, 56vw, 300px); }
+.login .buehne-bild.hand { position: absolute; z-index: 0; right: 0; bottom: 0; width: clamp(180px, 56vw, 300px); height: auto; transform: scaleX(-1); }
 .login .blatt .innen { max-width: 420px; }
 .login form { display: flex; flex-direction: column; gap: 22px; }
 .login .primary { margin-top: 6px; }

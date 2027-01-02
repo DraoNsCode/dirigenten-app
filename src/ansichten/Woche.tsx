@@ -119,8 +119,16 @@ export default function Woche() {
       <Seite
         kopfzeile={wochenwahl}
         titel={dran ? tagWort(dran.datum) : wochenWort(nav.woche)}
-        unter={dran ? `${dran.termin === 'vm' || dran.termin === 'nm' ? dran.name : terminName(dran)}, ${tagKurz(dran.datum)}` : `Kalenderwoche ${kalenderwoche(montag)}`}
-        bild={dran ? 'hand' : undefined}
+        unter={
+          dran ? (
+            <>
+              {dran.termin === 'vm' || dran.termin === 'nm' ? dran.name : terminName(dran)}, <span className="am-stueck">{tagKurz(dran.datum)}</span>
+            </>
+          ) : (
+            `Kalenderwoche ${kalenderwoche(montag)}`
+          )
+        }
+        bild="kalender"
         buehne={
           dran ? (
             bereit ? (
@@ -274,25 +282,21 @@ function Termin({
   )
   const knopfreihen: ReactNode = aufBuehne ? (
     <div className="dran-knoepfe">
-      <div className="reihe">
-        {gespeichert.length > 0 ? (
-          <>
-            <button className="primary kurz" type="button" aria-label={`Noten: ${ereignisTitel(ev)}`} onClick={noten}>
-              <Noten size={20} />
-              Noten
-            </button>
-            {teilenKnopf}
-          </>
-        ) : (
-          <button className="primary kurz" type="button" onClick={eintragen}>
-            <Plus size={20} />
+      {gespeichert.length > 0 ? (
+        <>
+          <button className="primary kurz" type="button" aria-label={`Noten: ${ereignisTitel(ev)}`} onClick={noten}>
+            <Noten size={20} />
+            Noten
+          </button>
+          <button className="ghost" type="button" onClick={eintragen}>
+            <Plus size={18} />
             {eintragenText}
           </button>
-        )}
-      </div>
-      {gespeichert.length > 0 && (
-        <button className="ghost" type="button" onClick={eintragen}>
-          <Plus size={18} />
+          {teilenKnopf}
+        </>
+      ) : (
+        <button className="primary kurz" type="button" onClick={eintragen}>
+          <Plus size={20} />
           {eintragenText}
         </button>
       )}
